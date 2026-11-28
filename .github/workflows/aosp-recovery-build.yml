@@ -36,30 +36,46 @@ jobs:
     permissions:
       contents: write
       actions: write
+    env:
+      # Keep the recovery CI on the exact same pinned Clang as the main
+      # advan-x1-android-mainline kernel CI. The cache key is shared, so a
+      # warm kernel CI run also warms this one. Rust/bindgen are intentionally
+      # NOT set up here: recovery consumes a prebuilt kernel and builds only
+      # userspace with LineageOS's own prebuilt toolchain.
+      CLANG_VERSION: r614150
+      TOOLCHAIN_ROOT: ${{ github.workspace }}/toolchain
+
     steps:
-      - name: Free disk space on runner
-        uses: rokibhasansagar/slimhub_actions@main
-
-      - name: Reclaim extra disk space & show df
-        run: |
-          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL || true
-          df -h
-
       - name: Configure swap space (24 GiB)
         uses: pierotofy/set-swap-space@master
         with:
           swap-size-gb: 24
 
       - name: Install Android build dependencies & repo tool
+        timeout-minutes: 10
         run: |
+          # Same APT hardening as the main kernel CI: force IPv4, disable
+          # pipelining, and steer ubuntu.sources away from throttled mirrors.
           echo 'Acquire::ForceIPv4 "true";' | sudo tee /etc/apt/apt.conf.d/99force-ipv4
+          echo 'Acquire::http::Pipeline-Depth "0";' | sudo tee -a /etc/apt/apt.conf.d/99force-ipv4
+          if [ -f /etc/apt/apt-mirrors.txt ]; then
+            printf 'http://azure.archive.ubuntu.com/ubuntu\tpriority:1\nhttps://archive.ubuntu.com/ubuntu\tpriority:2\n' | sudo tee /etc/apt/apt-mirrors.txt
+          fi
+          sudo sed -i 's|mirror+file:/etc/apt/apt-mirrors.txt|http://azure.archive.ubuntu.com/ubuntu|g' /etc/apt/sources.list.d/ubuntu.sources 2>/dev/null || true
+          sudo sed -i 's|http://.*ec2.archive.ubuntu.com/ubuntu|http://azure.archive.ubuntu.com/ubuntu|g' /etc/apt/sources.list.d/* /etc/apt/sources.list /etc/apt/apt-mirrors.txt 2>/dev/null || true
+          sudo find /etc/apt/sources.list.d/ -type f ! -name "*ubuntu*" -delete 2>/dev/null || true
+
           sudo apt-get -o Acquire::Retries="3" update -qq
+          # Install ONLY what ubuntu-latest is missing for an AOSP recovery
+          # build. bc/bison/flex/curl/git/python3/zip/unzip/xz-utils/libssl-dev,
+          # cpio and the Clang/LLVM toolchain are already present on the runner
+          # (same rule as the main kernel CI). liblz4-tool is gone from modern
+          # Ubuntu -> lz4; kernel-CI essentials (dtc/libelf/kmod) are kept.
           DEBIAN_FRONTEND=noninteractive sudo apt-get -o Acquire::Retries="3" install -y --no-install-recommends \
-            bc bison build-essential ccache curl flex g++-multilib gcc-multilib git git-lfs \
-            gnupg gperf imagemagick lib32ncurses-dev lib32z1-dev libc6-dev libcap-dev \
-            libexpat1-dev libgl1-mesa-dev liblz4-tool libncurses6 libssl-dev libxml2-utils \
-            lzop patch patchelf pkg-config pngcrush python-is-python3 python3 python3-dev \
-            rsync schedtool squashfs-tools unzip wget xsltproc zip zlib1g-dev
+            ccache device-tree-compiler g++-multilib gcc-multilib git-lfs \
+            kmod lib32ncurses-dev lib32z1-dev libelf-dev libncurses-dev \
+            libxml2-utils lz4 python-is-python3
+
           mkdir -p "$HOME/bin"
           curl -fsSL https://storage.googleapis.com/git-repo-downloads/repo -o "$HOME/bin/repo"
           chmod +x "$HOME/bin/repo"
@@ -67,6 +83,37 @@ jobs:
           git config --global user.name "sysretq0"
           git config --global user.email "324514544+sysretq0@users.noreply.github.com"
           git config --global color.ui false
+
+      - name: Restore slim Google Clang cache
+        id: clang-cache
+        # Key is kept verbatim from the kernel CI so the exact same cached
+        # Clang is reused; the "-rust" suffix is just part of that shared key.
+        uses: actions/cache/restore@v6
+        with:
+          path: toolchain/clang-${{ env.CLANG_VERSION }}
+          key: aosp-clang-${{ env.CLANG_VERSION }}-kernel-slim-rust-${{ runner.os }}
+
+      - name: Setup Google Clang (kernel-slim)
+        timeout-minutes: 10
+        run: |
+          # Use the canonical toolchain script from the kernel CI repo rather
+          # than a divergent copy, so both jobs resolve the same Clang.
+          TOOL_SCRIPT="$RUNNER_TEMP/setup-google-clang.sh"
+          curl -fsSL --retry 3 \
+            https://raw.githubusercontent.com/sysretq0/advan-x1-android-mainline/main/scripts/setup-google-clang.sh \
+            -o "$TOOL_SCRIPT"
+          chmod +x "$TOOL_SCRIPT"
+          CLANG_DIR="$(PRUNE_FOR_KERNEL=1 "$TOOL_SCRIPT")"
+          echo "$CLANG_DIR/bin" >> "$GITHUB_PATH"
+          echo "CLANG_DIR=$CLANG_DIR" >> "$GITHUB_ENV"
+          "$CLANG_DIR/bin/clang" --version | head -n 2
+
+      - name: Save slim Google Clang cache
+        if: ${{ steps.clang-cache.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@v6
+        with:
+          path: toolchain/clang-${{ env.CLANG_VERSION }}
+          key: aosp-clang-${{ env.CLANG_VERSION }}-kernel-slim-rust-${{ runner.os }}
 
       - name: Restore ccache
         id: ccache-restore
@@ -95,6 +142,7 @@ jobs:
             echo "CCACHE_DIR=$HOME/.cache/ccache" >> "$GITHUB_ENV"
             echo "CCACHE_BASEDIR=$GITHUB_WORKSPACE/los" >> "$GITHUB_ENV"
             echo "CCACHE_NOHASHDIR=true" >> "$GITHUB_ENV"
+            ccache -s
           fi
 
       - name: Sync LineageOS 24 + mainline/common + x1_mainline (recovery-slim)
@@ -168,8 +216,6 @@ jobs:
 
           repo sync -c --no-clone-bundle --no-tags --optimized-fetch --prune --force-sync -j"$(nproc)"
 
-          # Remove .repo metadata after sync to maximize free space for out/
-          rm -rf .repo
           df -h
 
       - name: Stage prebuilt Stage kernel from ci-bringup
