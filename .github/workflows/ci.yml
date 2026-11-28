@@ -1,0 +1,129 @@
+name: CI Bringup (Lint & Vendor/Boot Images)
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+  workflow_dispatch:
+    inputs:
+      kernel_tarball_url:
+        description: 'Optional URL to advan-x1-aosp-kernel.tar.xz (default: rolling ci-bringup release)'
+        required: false
+        default: ''
+      storage_mode:
+        description: 'fstab storage mode for packed bringup images'
+        required: true
+        type: choice
+        default: 'twin'
+        options:
+          - twin
+          - pristine
+
+concurrency:
+  group: device-bringup-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout device tree
+        uses: actions/checkout@v6
+
+      - name: Install lint tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends shellcheck
+
+      - name: Run static device tree & mainline/common validator
+        run: |
+          python3 scripts/lint_tree.py
+
+      - name: Run shellcheck on helper scripts
+        run: |
+          shellcheck scripts/*.sh
+
+      - name: Run upstream mainline/common check_sepolicy.py
+        run: |
+          git clone --depth 1 -b lineage-24.0 \
+            https://github.com/me-cafebabe-aosp-mainline/android_device_mainline_common.git \
+            /tmp/mainline_common
+          python3 /tmp/mainline_common/build/tools/check_sepolicy.py sepolicy/vendor
+
+      - name: Verify local_manifests/x1_mainline.xml remote repos are reachable
+        run: |
+          python3 - <<'PY'
+          import urllib.request, xml.etree.ElementTree as ET
+          root = ET.parse("local_manifests/x1_mainline.xml").getroot()
+          remotes = {r.attrib["name"]: (r.attrib["fetch"], r.attrib.get("revision", "main")) for r in root.findall("remote")}
+          for proj in root.findall("project"):
+              rname = proj.attrib["remote"]
+              fetch, default_rev = remotes[rname]
+              rev = proj.attrib.get("revision", default_rev)
+              url = f"{fetch.rstrip('/')}/{proj.attrib['name']}/tree/{rev}"
+              req = urllib.request.Request(url, method="HEAD")
+              with urllib.request.urlopen(req, timeout=15) as resp:
+                  assert resp.status < 400, f"{url} -> {resp.status}"
+                  print(f"OK {resp.status}: {proj.attrib['path']} <- {url}")
+          PY
+
+  build-bringup-vendor:
+    needs: lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout device tree
+        uses: actions/checkout@v6
+
+      - name: Checkout vendor firmware tree
+        uses: actions/checkout@v6
+        with:
+          repository: sysretq0/android_vendor_advan_x1
+          path: vendor-fw
+
+      - name: Install image build tools (cpio, lz4, e2fsprogs)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends cpio lz4 e2fsprogs
+
+      - name: Fetch AOSP mkbootimg tools
+        run: |
+          git clone --depth 1 https://android.googlesource.com/platform/system/tools/mkbootimg /tmp/mkbootimg
+
+      - name: Fetch latest Stage kernel bundle (ci-bringup)
+        env:
+          KERNEL_RELEASE_URL: ${{ inputs.kernel_tarball_url }}
+        run: |
+          if [ -z "${KERNEL_RELEASE_URL:-}" ]; then
+            unset KERNEL_RELEASE_URL
+          fi
+          ./scripts/fetch-kernel.sh
+
+      - name: Build & verify boot.img, vendor_boot.img, vendor.img, vendor_dlkm.img
+        run: |
+          STORAGE_FLAG="--twin-storage"
+          if [ "${{ inputs.storage_mode }}" = "pristine" ]; then
+            STORAGE_FLAG="--pristine-storage"
+          fi
+          python3 scripts/build-bringup-images.py \
+            --device-dir "$GITHUB_WORKSPACE" \
+            --kernel-dir "$GITHUB_WORKSPACE/prebuilt-kernel" \
+            --vendor-fw-dir "$GITHUB_WORKSPACE/vendor-fw" \
+            --mkbootimg /tmp/mkbootimg/mkbootimg.py \
+            --out-dir "$GITHUB_WORKSPACE/out" \
+            "$STORAGE_FLAG"
+
+          cd "$GITHUB_WORKSPACE/out"
+          XZ_OPT="-9e -T0" tar -cJf "$GITHUB_WORKSPACE/advan-x1-bringup-images.tar.xz" \
+            boot.img vendor_boot.img vendor.img vendor_dlkm.img sha256sums.txt
+          ls -lh "$GITHUB_WORKSPACE/advan-x1-bringup-images.tar.xz"
+
+      - name: Upload bringup boot & vendor images
+        uses: actions/upload-artifact@v6
+        with:
+          name: advan-x1-bringup-images
+          path: advan-x1-bringup-images.tar.xz
+          if-no-files-found: error
+          retention-days: 7

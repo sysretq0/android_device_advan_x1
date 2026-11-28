@@ -4,6 +4,12 @@
 //
 
 prebuilt_etc {
+    name: "modules.load.basic",
+    src: "modules.load.basic",
+    vendor: true,
+}
+
+prebuilt_etc {
     name: "modules.load.normal",
     src: "modules.load.normal",
     vendor: true,

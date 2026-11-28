@@ -1,0 +1,2 @@
+# Early-stage modules loaded in first-stage ramdisk (serial, clocks, storage).
+# Stage 2: MT6789 core clocks, pinctrl, watchdog, and UART0 are built-in (=y).

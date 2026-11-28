@@ -6,7 +6,7 @@
 import /vendor/etc/init/hw/init.mainline.rc
 
 on early-init
-    # Ensure pstore / ramoops is readable for crash diagnostics
+    # Preserve pstore / ramoops readability for Stage 2-4 bringup diagnostics
     chmod 0640 /sys/fs/pstore/console-ramoops-0
     chmod 0640 /sys/fs/pstore/dmesg-ramoops-0
 
@@ -17,21 +17,10 @@ on late-fs
     mount_all /vendor/etc/fstab.mt6789 --late
 
 on post-fs
-    # Load vendor_dlkm kernel modules in dependency order (GPU, touch, audio, media, ConnSys, NFC)
     exec u:r:vendor_modprobe:s0 -- /vendor/bin/modprobe -s -d /vendor_dlkm/lib/modules --all=/vendor/etc/modules.load.normal
 
 on post-fs-data
-    mkdir /data/vendor/connsys 0770 wifi wifi
     setprop vold.post_fs_data_done 1
-
-on boot
-    # Backlight permissions for lineage light HAL
-    chown system system /sys/class/backlight/backlight/brightness
-    chmod 0664 /sys/class/backlight/backlight/brightness
-    chown system system /sys/class/backlight/backlight/max_brightness
-
-    # USB ConfigFS UDC binding for MT6789 MUSB
-    setprop sys.usb.controller 11200000.usb
 
 on property:sys.boot_completed=1
     swapon_all /vendor/etc/fstab.mt6789

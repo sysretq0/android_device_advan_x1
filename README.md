@@ -1,59 +1,70 @@
-# Advan X1 (MT6789 / Helio G99) — LineageOS 24 / AOSP 17 Mainline Device Tree
+# Android device tree for Advan X1 running mainline kernel
 
-Clean pure-mainline Android 17 / LineageOS 24 device tree for the **Advan X1** (MediaTek MT6789 / Helio G99), inheriting [`me-cafebabe-aosp-mainline/android_device_mainline_common`](https://github.com/me-cafebabe-aosp-mainline/android_device_mainline_common/tree/lineage-24.0) and paired with [`sysretq0/advan-x1-android-mainline`](https://github.com/sysretq0/advan-x1-android-mainline) (`android-mainline` + Rust Binder + MT6789 patch series).
+**TL;DR:** Clean staged LineageOS 24 / AOSP 17 mainline bringup tree for the
+Advan X1 (MediaTek MT6789 / Helio G99) on top of `device/mainline/common`,
+paired with `sysretq0/advan-x1-android-mainline`.
 
-Zero proprietary MediaTek Android HALs or 5.10 vendor `.ko` modules are used.
+## Status
 
-## Hardware & HAL Stack
+Active bringup stage: **Stage 1–2 (Skeleton + minimal kernel boot & serial console)**.
+`TARGET_INITIAL_BRINGUP := true` is enabled.
 
-| Subsystem | Kernel Driver (`advan-x1-android-mainline`) | Mainline HAL (`device/mainline/common`) |
-|---|---|---|
-| Display | `mediatek-drm` DDP + DSI + DSC 1.1 (`panel-chipone-icnl9922c` 1080×2460 120 Hz) | `drm_hwcomposer` (`drmfb-composer` during bring-up) |
-| GPU | Arm Mali-G57 MC2 (`panfrost`) | Mesa `panfrost` (GLES 3.2) + `panvk` (Vulkan 1.3) + `gralloc_gbm_mesa` |
-| Input | `chipone_icnl9922c` SPI touch + PMIC/KPD keys | Native Android `InputReader` |
-| Audio | MT6789 AFE + MT6366 + FS1599 + ACCDET | `audio-hal_mainline` |
-| Sensors | SCP RV55 IIO sensorhub | `sensors-hal_mainline` (IIO) |
-| Haptics / Light / Health | `regulator-haptic` / `pwm-mtk-disp` / `cw2217` + `bq25890` | `vibrator-hal_mainline` / `light-hal_lineage` / `health-hal_default-aidl` |
-| USB-C | MUSB dual-role + RT1711H TCPC + ConfigFS FFS | `usb-gadget-hal_mainline` + `usb-init-script_mainline` |
-| Wi-Fi / BT | Out-of-tree MT6789 ConnSys (`wlan_drv_gen4m_6789`, `hci_mtk_stp`) | `wpa_supplicant_8` (`apex-aosp`) / `bluetooth-hal_default-aidl` |
-| Media | `mtk_jpeg` + `mtk-vdec-mt6789` (V4L2 stateless H.264) | `media-c2-hal_ffmpeg` (SW baseline; `v4l2_codec2` optional) |
+| Feature | Works | Notes |
+|---------|-------|-------|
+| Skeleton (`lunch` / CI) | yes | Stage 1 ready |
+| Kernel boot + UART0 log | wip | Stage 2 active (Loki-Hyp `LKCN` @ `0x11002000` + `ramoops@48090000`) |
+| First-stage init + UFS | no | Planned Stage 3 |
+| Shell + early adbd (MUSB) | no | Planned Stage 4 |
+| Display (`swiftshader` -> `mesa`) | no | Planned Stage 5 |
+| Touch / Audio / Sensors / Wi-Fi / BT | no | Planned Stage 6 (one by one) |
+| SELinux enforcing | no | Planned Stage 7 |
 
-## Quick Build Setup (LineageOS 24 / AOSP 17)
+## Before flashing the Android build
 
-1. **Sync LineageOS 24 + mainline local manifest:**
-   ```bash
-   cp device/advan/x1/local_manifests/advan_x1.xml .repo/local_manifests/
-   repo sync -c --no-clone-bundle --no-tags -j$(nproc)
-   ```
+1. Loki v5 is already flashed on `lk_a` — **do not re-flash `lk_a`**.
+2. Back up `boot_a` and `vendor_boot_a` before flashing slot `_a`.
+3. Keep `TARGET_ADVAN_X1_TWIN_STORAGE=true` (default during bringup) so slot `_a`
+   mounts `twinmeta` + `twindata` and leaves stock Android on slot `_b` untouched.
+4. Keep Loki-Hyp console capture active (`boot_para@0x0FF100`, `0x11002000`) to read
+   Stage 2 boot logs via `loki_hyp_dump.py console`.
 
-2. **Stage prebuilt kernel (`Image.gz`, `mt6789-advan-x1.dtb`, `vendor_dlkm/*.ko`):**
-   ```bash
-   ./device/advan/x1/scripts/fetch-kernel.sh
-   # or from a local tarball:
-   ./device/advan/x1/scripts/fetch-kernel.sh /path/to/advan-x1-aosp-kernel.tar.xz
-   ```
+## Additional repositories required to build
 
-3. **Extract the 14 pristine hardware firmware blobs** (ConnSys Wi-Fi/BT/WMT, `fs1599.fsm`, `remoteproc_scp`, `st21nfc_fw7.bin`) from a pristine Advan X1 `vendor.img`:
-   ```bash
-   ./device/advan/x1/scripts/extract-firmware.sh /path/to/pristine/vendor.img
-   ```
+| Path | Source |
+|------|--------|
+| `device/advan/x1_mainline` | `https://github.com/sysretq0/android_device_advan_x1` (branch: `main`) |
+| `vendor/advan/x1_mainline` | `https://github.com/sysretq0/android_vendor_advan_x1` (branch: `main`) |
+| `device/mainline/common` | `https://github.com/me-cafebabe-aosp-mainline/android_device_mainline_common` (branch: `lineage-24.0`) |
+| Kernel prebuilt / patches | `https://github.com/sysretq0/advan-x1-android-mainline` (branch: `main`, rolling release `ci-bringup`) |
 
-4. **Build:**
-   - **Stage 1–4 initial bring-up** (early `adbd`, root console, `swiftshader`, permissive SELinux, isolated `twinmeta`/`twindata` on slot `_a`):
-     ```bash
-     source build/envsetup.sh
-     lunch lineage_advan_x1-userdebug
-     TARGET_INITIAL_BRINGUP=true TARGET_ADVAN_X1_TWIN_STORAGE=true \
-       m bootimage vendorbootimage vendorimage vendor_dlkmimage systemimage systemextimage productimage
-     ```
-   - **Full Mesa Panfrost/PanVK build** (default `metadata`/`userdata` or add `TARGET_ADVAN_X1_TWIN_STORAGE=true` for dual-boot):
-     ```bash
-     source build/envsetup.sh
-     lunch lineage_advan_x1-userdebug
-     m
-     ```
+## Kernel
 
-## Dual-Boot Safe Storage Toggle
+Uses AOSP `kernel/common` (`android-mainline`, pinned `1836b19cdc0abf9c00fae4dd1004b81cc0e0212f`,
+Linux 7.3.0) with `gki_defconfig` + `config/advan-x1-bringup.configfrag`.
+No shared out-of-tree Android kernel patches are required (ACK baseline; see
+`device/mainline/common/docs/KERNEL_PATCHES.md`).
 
-- Default (`TARGET_ADVAN_X1_TWIN_STORAGE=false`): uses pristine `metadata` + `userdata` partitions (`configs/fstab/fstab.mt6789`).
-- Dual-boot testing (`TARGET_ADVAN_X1_TWIN_STORAGE=true`): installs `configs/fstab/fstab.mt6789.twin` as `fstab.mt6789`, mounting `twinmeta` + `twindata` so testing on slot `_a` cannot touch stock Android on slot `_b`.
+Device-specific patch queue and per-stage roadmap:
+`sysretq0/advan-x1-android-mainline/docs/BRINGUP_ROADMAP.md`.
+
+## Build
+
+### Early-stage CI images (kernel + vendor + boot + vendor_boot)
+
+GitHub Actions (`.github/workflows/ci.yml`) fetches the rolling `ci-bringup`
+kernel from `sysretq0/advan-x1-android-mainline`, validates the tree, and builds
+Stage 2+ `boot.img`, `vendor_boot.img`, `vendor.img`, and `vendor_dlkm.img`.
+
+### Full LineageOS 24 / AOSP 17 tree build
+
+    cp device/advan/x1_mainline/local_manifests/x1_mainline.xml .repo/local_manifests/
+    repo sync -c --no-clone-bundle --no-tags -j$(nproc)
+    ./device/advan/x1_mainline/scripts/fetch-kernel.sh
+    breakfast x1_mainline
+    m bootimage vendorbootimage vendorimage vendor_dlkmimage
+
+## Check
+
+- [ ] `python3 scripts/lint_tree.py` passes
+- [ ] `shellcheck scripts/*.sh` passes
+- [ ] GitHub Actions `CI Bringup (Lint & Vendor/Boot Images)` produces valid v4 `boot.img`, `vendor_boot.img`, `vendor.img`, and `vendor_dlkm.img`

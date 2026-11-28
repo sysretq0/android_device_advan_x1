@@ -1,4 +1,4 @@
-# Advan X1 (MT6789) mainline Android fstab (isolated twinmeta + twindata for dual-boot on slot _a)
+# Advan X1 (MT6789) mainline Android fstab — Stage 1-3 bringup (isolated twinmeta + twindata on slot _a)
 #<src>                                  <mnt_point>   <type>  <mnt_flags and options>                                                                                                   <fs_mgr_flags>
 
 # Dynamic logical partitions inside super (A/B)
@@ -16,10 +16,6 @@ odm_dlkm                                /odm_dlkm     ext4    ro,noatime        
 # Persistent partitions
 /dev/block/by-name/misc                 /misc         emmc    defaults                                                                                                                  defaults
 /dev/block/by-name/frp                  /persistent   emmc    defaults                                                                                                                  defaults
-
-# External storage (MT6789 mainline DT sysfs paths)
-/devices/platform/soc/11240000.mmc*     auto          auto    defaults                                                                                                                  voldmanaged=sdcard1:auto,encryptable=userdata
-/devices/platform/soc/11200000.usb*     auto          auto    defaults                                                                                                                  voldmanaged=usbotg:auto
 
 # ZRAM
 /dev/block/zram0                        none          swap    defaults                                                                                                                  zramsize=50%,max_comp_streams=8

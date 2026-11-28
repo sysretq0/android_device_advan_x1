@@ -2,3 +2,7 @@ prebuilt-kernel/
 *.img
 *.tar.xz
 .DS_Store
+__pycache__/
+*.pyc
+out/
+prebuilt-kernel/

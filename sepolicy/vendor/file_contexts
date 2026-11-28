@@ -1,15 +1,14 @@
-# Advan X1 (MT6789) mainline vendor file_contexts
-
+# Block devices (MT6789 UFS 2.2 @ 11270000.ufshci)
 /dev/block/platform/soc/11270000\.ufshci/by-name/boot(_[ab])?		u:object_r:boot_block_device:s0
-/dev/block/platform/soc/11270000\.ufshci/by-name/vendor_boot(_[ab])?	u:object_r:boot_block_device:s0
+/dev/block/platform/soc/11270000\.ufshci/by-name/frp			u:object_r:frp_block_device:s0
 /dev/block/platform/soc/11270000\.ufshci/by-name/metadata		u:object_r:metadata_block_device:s0
+/dev/block/platform/soc/11270000\.ufshci/by-name/misc			u:object_r:misc_block_device:s0
+/dev/block/platform/soc/11270000\.ufshci/by-name/persist		u:object_r:persist_block_device:s0
+/dev/block/platform/soc/11270000\.ufshci/by-name/super			u:object_r:super_block_device:s0
+/dev/block/platform/soc/11270000\.ufshci/by-name/twindata		u:object_r:userdata_block_device:s0
 /dev/block/platform/soc/11270000\.ufshci/by-name/twinmeta		u:object_r:metadata_block_device:s0
 /dev/block/platform/soc/11270000\.ufshci/by-name/userdata		u:object_r:userdata_block_device:s0
-/dev/block/platform/soc/11270000\.ufshci/by-name/twindata		u:object_r:userdata_block_device:s0
-/dev/block/platform/soc/11270000\.ufshci/by-name/super			u:object_r:super_block_device:s0
-/dev/block/platform/soc/11270000\.ufshci/by-name/misc			u:object_r:misc_block_device:s0
-/dev/block/platform/soc/11270000\.ufshci/by-name/frp			u:object_r:frp_block_device:s0
-/dev/block/platform/soc/11270000\.ufshci/by-name/persist		u:object_r:persist_block_device:s0
 /dev/block/platform/soc/11270000\.ufshci/by-name/vbmeta(_[ab])?		u:object_r:vbmeta_block_device:s0
 /dev/block/platform/soc/11270000\.ufshci/by-name/vbmeta_system(_[ab])?	u:object_r:vbmeta_block_device:s0
 /dev/block/platform/soc/11270000\.ufshci/by-name/vbmeta_vendor(_[ab])?	u:object_r:vbmeta_block_device:s0
+/dev/block/platform/soc/11270000\.ufshci/by-name/vendor_boot(_[ab])?	u:object_r:boot_block_device:s0

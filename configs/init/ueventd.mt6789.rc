@@ -3,29 +3,7 @@
 # SPDX-License-Identifier: Apache-2.0
 #
 
+# Common nodes (/dev/dri/*, /dev/iio:device*, /dev/ttyS*, /dev/rfkill, etc.)
+# are already declared in device/mainline/common/init/ueventd.rc.
 firmware_directories /vendor/firmware/ /odm/firmware/
-
-# DRM / Mali-G57 Panfrost & MediaTek DDP
-/dev/dri/card*            0660   system     graphics
-/dev/dri/renderD*         0666   system     graphics
-
-# MediaTek V4L2 JPEG encoder & stateless H.264 decoder
-/dev/video*               0660   media      mediacodec
-/dev/media*               0660   media      mediacodec
-
-# SCP RV55 IIO sensorhub
-/dev/iio:device*          0660   system     system
-
-# MT6789 ConnSys Wi-Fi / BT / WMT
-/dev/stpwmt               0660   system     system
-/dev/wmtWifi              0660   wifi       wifi
-/dev/stpbt                0660   bluetooth  bluetooth
-
-# MT6789 Gen95 CCCI modem
-/dev/wwan*                0660   radio      radio
-
-# ST21NFCD NFC
-/dev/st21nfc              0660   nfc        nfc
-
-# Backlight sysfs
-/sys/class/backlight/*    brightness   0664   system   system
+modalias_handling enabled

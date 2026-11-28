@@ -1,0 +1,69 @@
+name: Full LineageOS 24 Vendor & Boot Build (Manual)
+
+on:
+  workflow_dispatch:
+    inputs:
+      runner:
+        description: 'Runner label with >=200 GiB free disk (e.g. self-hosted)'
+        required: true
+        default: 'self-hosted'
+      targets:
+        description: 'Make targets to build'
+        required: true
+        default: 'bootimage vendorbootimage vendorimage vendor_dlkmimage'
+      twin_storage:
+        description: 'Use isolated twinmeta/twindata fstab for slot _a'
+        required: true
+        type: boolean
+        default: true
+
+jobs:
+  lineage-vendor:
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: 360
+    steps:
+      - name: Check disk space
+        run: df -h
+
+      - name: Sync LineageOS 24 + mainline local manifest
+        run: |
+          mkdir -p "$GITHUB_WORKSPACE/lineage/.repo/local_manifests"
+          cd "$GITHUB_WORKSPACE/lineage"
+          repo init --depth=1 -u https://github.com/LineageOS/android.git -b lineage-24.0 --git-lfs
+          curl -fsSL \
+            "https://raw.githubusercontent.com/sysretq0/android_device_advan_x1/${GITHUB_SHA}/local_manifests/x1_mainline.xml" \
+            -o .repo/local_manifests/x1_mainline.xml
+          repo sync -c --no-clone-bundle --no-tags --optimized-fetch --prune -j"$(nproc)"
+
+      - name: Stage prebuilt kernel from ci-bringup
+        run: |
+          cd "$GITHUB_WORKSPACE/lineage"
+          ./device/advan/x1_mainline/scripts/fetch-kernel.sh
+
+      - name: Build LineageOS 24 vendor & boot targets
+        run: |
+          cd "$GITHUB_WORKSPACE/lineage"
+          set +u
+          source build/envsetup.sh
+          lunch lineage_x1_mainline-userdebug
+          TARGET_ADVAN_X1_TWIN_STORAGE=${{ inputs.twin_storage }} \
+            m ${{ inputs.targets }}
+
+      - name: Package built images
+        run: |
+          OUT="$GITHUB_WORKSPACE/lineage/out/target/product/x1_mainline"
+          mkdir -p "$GITHUB_WORKSPACE/out"
+          for img in boot.img vendor_boot.img vendor.img vendor_dlkm.img; do
+            [ -f "$OUT/$img" ] && cp -f "$OUT/$img" "$GITHUB_WORKSPACE/out/"
+          done
+          cd "$GITHUB_WORKSPACE/out"
+          sha256sum *.img > sha256sums.txt
+          XZ_OPT="-6 -T0" tar -cJf "$GITHUB_WORKSPACE/lineage-x1_mainline-vendor.tar.xz" *.img sha256sums.txt
+
+      - name: Upload LineageOS 24 vendor images
+        uses: actions/upload-artifact@v6
+        with:
+          name: lineage-x1_mainline-vendor
+          path: lineage-x1_mainline-vendor.tar.xz
+          if-no-files-found: error
+          retention-days: 7

@@ -1,4 +1,0 @@
-# Advan X1 (MT6789) mainline genfs_contexts
-
-genfscon sysfs /devices/platform/soc/11200000.usb/udc	u:object_r:sysfs_usb:s0
-genfscon sysfs /devices/platform/backlight/backlight	u:object_r:sysfs_leds:s0

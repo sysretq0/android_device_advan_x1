@@ -8,12 +8,12 @@
           fetch="https://github.com/sysretq0/"
           revision="main" />
 
-  <!-- Advan X1 (MT6789) mainline device tree & pristine hardware firmware -->
-  <project path="device/advan/x1"
+  <!-- Advan X1 (MT6789) mainline device tree & staged vendor firmware -->
+  <project path="device/advan/x1_mainline"
            name="android_device_advan_x1"
            remote="sysretq0"
            revision="main" />
-  <project path="vendor/advan/x1"
+  <project path="vendor/advan/x1_mainline"
            name="android_vendor_advan_x1"
            remote="sysretq0"
            revision="main" />
@@ -29,13 +29,7 @@
            name="android_vendor_mainline"
            remote="mainline" />
 
-  <!-- Graphics & firmware (Mesa Panfrost/PanVK, drm_hwcomposer, minigbm) -->
-  <project path="external/mesa"
-           name="android_external_mesa"
-           remote="mainline" />
-  <project path="external/drm_hwcomposer-upstream"
-           name="android_external_drm_hwcomposer-upstream"
-           remote="mainline" />
+  <!-- Graphics & firmware dependencies used by mainline/common -->
   <project path="external/minigbm-upstream"
            name="android_external_minigbm-upstream"
            remote="mainline" />
