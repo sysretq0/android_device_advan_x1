@@ -6,16 +6,16 @@ paired with `sysretq0/advan-x1-android-mainline`.
 
 ## Status
 
-Active bringup stage: **Stage 4 (IMP-I2C + RT1711H TCPC + USB2 T-PHY + MUSB dual-role + ConfigFS FFS)**.
+Active bringup stage: **Stage 5a (Display pipeline bringup: MMSYS + MUTEX + SMI + IOMMU + mediatek-drm + DSC 1.1 + ICNL9922C + PWM + TPS65132)**.
 `TARGET_INITIAL_BRINGUP := true` is enabled.
 
 | Feature | Works | Notes |
 |---------|-------|-------|
 | Skeleton (`lunch` / CI) | yes | Stage 1 passed |
 | Kernel boot + UART0 / ramoops | yes | Stage 2 passed on live slot `_a` (8 CPUs, GICv3, clocks, pinctrl, WDT, `ttyS0`, 31 EMI-MPU carveouts, `ramoops@48090000`) |
-| SCPSYS + PMIC + UFS + init | yes (hw) | Stage 3 hardware passed on live slot `_a` (`pwrap`, `mt6366`, `rtc0`, `mtk-pmic-keys`, `11270000.ufshci` `sda`/`sdb`/`sdc` + 68 GPT partitions) |
-| Shell + early adbd (MUSB) | wip | Stage 4 active (`imp_iic_wrap`, `i2c5`, `rt1711h`, `u2phy0`, `11200000.usb` MUSB dual-role + ConfigFS FFS) |
-| Display (`swiftshader` -> `mesa`) | no | Planned Stage 5 |
+| SCPSYS + PMIC + UFS + init | yes (hw) | Stage 3 hardware passed on live slot `_a` (`mtk-power-controller`, `pwrap`, `mt6366`, `rtc0`, `mtk-pmic-keys`, `11270000.ufshci` `sda`/`sdb`/`sdc` + 68 GPT partitions) |
+| Shell + early adbd (MUSB) | yes (hw) | Stage 4 hardware passed on live slot `_a` (`imp_iic_wrap`, `i2c5`, `rt1711h 0-004e`, `u2phy0`, `musb-hdrc.1.auto` dual-role + ConfigFS FFS) |
+| Display (`swiftshader` -> `mesa`) | wip | Stage 5a active (`mmsys`, `disp_mutex`, `smi`, `disp_iommu`, `mediatek-drm` + DSC 1.1, `icnl9922c`, `disp_pwm0`, `tps65132`) |
 | Touch / Audio / Sensors / Wi-Fi / BT | no | Planned Stage 6 (one by one) |
 | SELinux enforcing | no | Planned Stage 7 |
 
