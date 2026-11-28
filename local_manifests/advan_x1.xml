@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<manifest>
+  <remote name="mainline"
+          fetch="https://github.com/me-cafebabe-aosp-mainline/"
+          revision="lineage-24.0" />
+
+  <remote name="sysretq0"
+          fetch="https://github.com/sysretq0/"
+          revision="main" />
+
+  <!-- Advan X1 (MT6789) mainline device tree & pristine hardware firmware -->
+  <project path="device/advan/x1"
+           name="android_device_advan_x1"
+           remote="sysretq0"
+           revision="main" />
+  <project path="vendor/advan/x1"
+           name="android_vendor_advan_x1"
+           remote="sysretq0"
+           revision="main" />
+
+  <!-- Mainline common tree & HAL stack (LineageOS 24 / Android 17) -->
+  <project path="device/mainline/common"
+           name="android_device_mainline_common"
+           remote="mainline" />
+  <project path="hardware/mainline/common"
+           name="android_hardware_mainline_common"
+           remote="mainline" />
+  <project path="vendor/mainline"
+           name="android_vendor_mainline"
+           remote="mainline" />
+
+  <!-- Graphics & firmware (Mesa Panfrost/PanVK, drm_hwcomposer, minigbm) -->
+  <project path="external/mesa"
+           name="android_external_mesa"
+           remote="mainline" />
+  <project path="external/drm_hwcomposer-upstream"
+           name="android_external_drm_hwcomposer-upstream"
+           remote="mainline" />
+  <project path="external/minigbm-upstream"
+           name="android_external_minigbm-upstream"
+           remote="mainline" />
+  <project path="external/linux-firmware-mainline"
+           name="android_external_linux-firmware-mainline"
+           remote="mainline" />
+</manifest>

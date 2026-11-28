@@ -1,0 +1,1 @@
+require board=x1|ADVAN_X1|advan_x1

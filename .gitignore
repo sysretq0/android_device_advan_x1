@@ -1,0 +1,4 @@
+prebuilt-kernel/
+*.img
+*.tar.xz
+.DS_Store

@@ -1,0 +1,19 @@
+//
+// SPDX-FileCopyrightText: The LineageOS Project
+// SPDX-License-Identifier: Apache-2.0
+//
+
+prebuilt_etc {
+    name: "fstab.mt6789",
+    src: "fstab.mt6789",
+    vendor: true,
+    ramdisk_available: true,
+}
+
+prebuilt_etc {
+    name: "fstab.mt6789.twin",
+    filename: "fstab.mt6789",
+    src: "fstab.mt6789.twin",
+    vendor: true,
+    ramdisk_available: true,
+}

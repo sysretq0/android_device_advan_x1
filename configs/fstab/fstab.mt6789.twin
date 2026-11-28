@@ -1,0 +1,25 @@
+# Advan X1 (MT6789) mainline Android fstab (isolated twinmeta + twindata for dual-boot on slot _a)
+#<src>                                  <mnt_point>   <type>  <mnt_flags and options>                                                                                                   <fs_mgr_flags>
+
+# Dynamic logical partitions inside super (A/B)
+system                                  /system       ext4    ro,noatime                                                                                                                wait,slotselect,logical,first_stage_mount
+system_ext                              /system_ext   ext4    ro,noatime                                                                                                                wait,slotselect,logical,first_stage_mount
+product                                 /product      ext4    ro,noatime                                                                                                                wait,slotselect,logical,first_stage_mount
+vendor                                  /vendor       ext4    ro,noatime                                                                                                                wait,slotselect,logical,first_stage_mount
+vendor_dlkm                             /vendor_dlkm  ext4    ro,noatime                                                                                                                wait,slotselect,logical,first_stage_mount
+odm_dlkm                                /odm_dlkm     ext4    ro,noatime                                                                                                                wait,slotselect,logical,first_stage_mount
+
+# Isolated Metadata & Userdata (leaves stock slot _b metadata/userdata untouched)
+/dev/block/by-name/twinmeta             /metadata     ext4    noatime,nosuid,nodev,discard                                                                                              wait,check,formattable,first_stage_mount
+/dev/block/by-name/twindata             /data         f2fs    noatime,nosuid,nodev,discard,noflush_merge,fsync_mode=nobarrier,reserve_root=32768,resgid=1065,inlinecrypt                  wait,check,formattable,quota,latemount,resize,reservedsize=128m,checkpoint=fs,fileencryption=aes-256-xts:aes-256-cts:v2+inlinecrypt_optimized,keydirectory=/metadata/vold/metadata_encryption,fsverity
+
+# Persistent partitions
+/dev/block/by-name/misc                 /misc         emmc    defaults                                                                                                                  defaults
+/dev/block/by-name/frp                  /persistent   emmc    defaults                                                                                                                  defaults
+
+# External storage (MT6789 mainline DT sysfs paths)
+/devices/platform/soc/11240000.mmc*     auto          auto    defaults                                                                                                                  voldmanaged=sdcard1:auto,encryptable=userdata
+/devices/platform/soc/11200000.usb*     auto          auto    defaults                                                                                                                  voldmanaged=usbotg:auto
+
+# ZRAM
+/dev/block/zram0                        none          swap    defaults                                                                                                                  zramsize=50%,max_comp_streams=8
