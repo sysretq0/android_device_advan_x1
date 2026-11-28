@@ -261,7 +261,7 @@ def main() -> int:
                 "--vendor_cmdline", cmdline,
                 "--vendor_bootconfig", str(bootconfig_file),
                 "--ramdisk_type", "1",
-                "--ramdisk_name", "default",
+                "--ramdisk_name", "platform",
                 "--vendor_ramdisk_fragment", str(vendor_ramdisk),
                 "--vendor_boot", str(vendor_boot_img),
             ],
