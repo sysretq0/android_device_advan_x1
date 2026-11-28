@@ -81,7 +81,8 @@ BOARD_KERNEL_CMDLINE := \
 
 BOARD_BOOTCONFIG := \
     $(MAINLINE_COMMON_ANDROIDBOOT_PARAMS) \
-    androidboot.hardware=mt6789
+    androidboot.hardware=mt6789 \
+    androidboot.verifiedbootstate=orange
 
 ifeq ($(TARGET_INITIAL_BRINGUP),true)
 BOARD_BOOTCONFIG += \
@@ -154,6 +155,7 @@ else
 TARGET_RECOVERY_FSTAB := $(DEVICE_PATH)/configs/fstab/fstab.mt6789
 endif
 TARGET_RECOVERY_PIXEL_FORMAT := RGBX_8888
+TARGET_RECOVERY_UI_MARGIN_HEIGHT := 100
 
 # SELinux
 BOARD_VENDOR_SEPOLICY_DIRS += \

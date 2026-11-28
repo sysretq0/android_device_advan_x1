@@ -17,5 +17,9 @@ odm_dlkm                                /odm_dlkm     ext4    ro,noatime        
 /dev/block/by-name/misc                 /misc         emmc    defaults                                                                                                                  defaults
 /dev/block/by-name/frp                  /persistent   emmc    defaults                                                                                                                  defaults
 
+# Removable storage (microSD on MMC1 + USB OTG on MUSB)
+/devices/platform/soc/11240000.mmc*     auto          auto    defaults                                                                                                                  voldmanaged=sdcard1:auto
+/devices/platform/soc/11200000.usb*     auto          auto    defaults                                                                                                                  voldmanaged=usb:auto,noemulatedsd
+
 # ZRAM
 /dev/block/zram0                        none          swap    defaults                                                                                                                  zramsize=50%,max_comp_streams=8

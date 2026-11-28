@@ -11,6 +11,6 @@ on early-fs
     setprop sys.usb.configfs 1
     exec u:r:recovery:s0 -- /system/bin/recovery_udc_init
 
-on boot
-    # Ensure PWM backlight is visible in AOSP/LineageOS recovery
+on early-boot
+    # Ensure PWM backlight is visible before recovery UI draws its first frame
     write /sys/class/backlight/backlight/brightness 80
