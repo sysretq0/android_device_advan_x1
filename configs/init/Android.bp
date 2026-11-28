@@ -15,3 +15,16 @@ prebuilt_etc {
     src: "ueventd.mt6789.rc",
     vendor: true,
 }
+
+prebuilt_etc {
+    name: "init.recovery.mt6789.rc",
+    src: "init.recovery.mt6789.rc",
+    sub_dir: "init",
+    recovery: true,
+}
+
+sh_binary {
+    name: "recovery_udc_init",
+    src: "recovery_udc_init.sh",
+    recovery: true,
+}

@@ -83,6 +83,11 @@ BOARD_BOOTCONFIG := \
     $(MAINLINE_COMMON_ANDROIDBOOT_PARAMS) \
     androidboot.hardware=mt6789
 
+ifeq ($(TARGET_INITIAL_BRINGUP),true)
+BOARD_BOOTCONFIG += \
+    androidboot.insecure_adb=1
+endif
+
 # Display (1080x2460 @ 480dpi)
 TARGET_SCREEN_DENSITY := 480
 

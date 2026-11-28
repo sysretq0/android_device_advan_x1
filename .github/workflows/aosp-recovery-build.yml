@@ -1,0 +1,201 @@
+name: Build AOSP / LineageOS 24 Recovery (x1_mainline)
+
+on:
+  workflow_dispatch:
+    inputs:
+      kernel_tarball_url:
+        description: 'Optional URL to advan-x1-aosp-kernel.tar.xz (default: rolling ci-bringup release)'
+        required: false
+        default: ''
+      storage_mode:
+        description: 'fstab storage mode (twin = isolated twinmeta/twindata on slot _a)'
+        required: true
+        type: choice
+        default: 'twin'
+        options:
+          - twin
+          - pristine
+      targets:
+        description: 'Make targets to build'
+        required: true
+        default: 'bootimage vendorbootimage'
+
+concurrency:
+  group: aosp-recovery-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-recovery:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    permissions:
+      contents: write
+    steps:
+      - name: Free disk space on runner
+        uses: rokibhasansagar/slimhub_actions@main
+
+      - name: Reclaim extra disk space & show df
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL || true
+          df -h
+
+      - name: Configure swap space (24 GiB)
+        uses: pierotofy/set-swap-space@master
+        with:
+          swap-size-gb: 24
+
+      - name: Install Android build dependencies & repo tool
+        run: |
+          sudo apt-get update -qq
+          DEBIAN_FRONTEND=noninteractive sudo apt-get install -y --no-install-recommends \
+            bc bison build-essential ccache curl flex g++-multilib gcc-multilib git git-lfs \
+            gnupg gperf imagemagick lib32ncurses-dev lib32z1-dev libc6-dev libcap-dev \
+            libexpat1-dev libgl1-mesa-dev liblz4-tool libncurses6 libssl-dev libxml2-utils \
+            lzop patch patchelf pkg-config pngcrush python-is-python3 python3 python3-dev \
+            rsync schedtool squashfs-tools unzip wget xsltproc zip zlib1g-dev
+          mkdir -p "$HOME/bin"
+          curl -fsSL https://storage.googleapis.com/git-repo-downloads/repo -o "$HOME/bin/repo"
+          chmod +x "$HOME/bin/repo"
+          sudo ln -sf "$HOME/bin/repo" /usr/local/bin/repo
+          git config --global user.name "sysretq0"
+          git config --global user.email "324514544+sysretq0@users.noreply.github.com"
+          git config --global color.ui false
+
+      - name: Sync LineageOS 24 + mainline/common + x1_mainline (recovery-slim)
+        run: |
+          mkdir -p "$GITHUB_WORKSPACE/los/.repo/local_manifests"
+          cd "$GITHUB_WORKSPACE/los"
+
+          repo init --depth=1 --partial-clone --clone-filter=blob:none \
+            -u https://github.com/LineageOS/android.git -b lineage-24.0 \
+            -g default,-darwin,-mips,-x86,-cts,-vts,-tradefed,-sysui-studio
+
+          # Upstream mainline/common manifests (me-cafebabe-aosp-mainline lineage-24.0)
+          ML_BASE="https://raw.githubusercontent.com/me-cafebabe-aosp-mainline/local_manifests/lineage-24.0"
+          for mf in mainline-remotes.xml mainline.xml mainline-external.xml mainline-dep-lineageos.xml; do
+            curl -fsSL "$ML_BASE/$mf" -o ".repo/local_manifests/$mf"
+          done
+
+          # Device & vendor repos (device/mainline/common & friends come from mainline.xml above)
+          cat > .repo/local_manifests/advan_x1.xml <<'XML'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <manifest>
+            <remote name="sysretq0"
+                    fetch="https://github.com/sysretq0/"
+                    revision="main" />
+            <project path="device/advan/x1_mainline"
+                     name="android_device_advan_x1"
+                     remote="sysretq0"
+                     revision="main" />
+            <project path="vendor/advan/x1_mainline"
+                     name="android_vendor_advan_x1"
+                     remote="sysretq0"
+                     revision="main" />
+          </manifest>
+          XML
+
+          # Drop large non-recovery projects to fit comfortably on ubuntu-latest
+          cat > .repo/local_manifests/99-slim-recovery.xml <<'XML'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <manifest>
+            <remove-project name="platform/prebuilts/android-emulator" />
+            <remove-project name="platform/prebuilts/qemu-kernel" />
+            <remove-project name="platform/external/chromium-webview" />
+          </manifest>
+          XML
+
+          # Ignore remove-project misses if a repo name changed across branches
+          python3 - <<'PY'
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+
+          # Collect all declared project names across default + snippets + local manifests
+          declared = set()
+          for p in list(Path(".repo/manifests").rglob("*.xml")) + list(Path(".repo/local_manifests").glob("*.xml")):
+              if p.name == "99-slim-recovery.xml":
+                  continue
+              try:
+                  root = ET.parse(p).getroot()
+                  for el in root.findall("project"):
+                      declared.add(el.attrib.get("name", ""))
+              except Exception:
+                  pass
+
+          slim = Path(".repo/local_manifests/99-slim-recovery.xml")
+          root = ET.parse(slim).getroot()
+          for el in list(root.findall("remove-project")):
+              if el.attrib.get("name", "") not in declared:
+                  root.remove(el)
+          ET.ElementTree(root).write(slim, encoding="utf-8", xml_declaration=True)
+          print("Filtered 99-slim-recovery.xml:", slim.read_text())
+          PY
+
+          repo sync -c --no-clone-bundle --no-tags --optimized-fetch --prune --force-sync -j"$(nproc)"
+
+          # Remove .repo metadata after sync to maximize free space for out/
+          rm -rf .repo
+          df -h
+
+      - name: Stage prebuilt Stage kernel from ci-bringup
+        env:
+          KERNEL_RELEASE_URL: ${{ inputs.kernel_tarball_url }}
+        run: |
+          cd "$GITHUB_WORKSPACE/los"
+          if [ -z "${KERNEL_RELEASE_URL:-}" ]; then
+            unset KERNEL_RELEASE_URL
+          fi
+          ./device/advan/x1_mainline/scripts/fetch-kernel.sh
+
+      - name: Build LineageOS 24 / AOSP Recovery (bootimage + vendorbootimage)
+        run: |
+          cd "$GITHUB_WORKSPACE/los"
+          TWIN=true
+          if [ "${{ inputs.storage_mode }}" = "pristine" ]; then
+            TWIN=false
+          fi
+          set +u
+          source build/envsetup.sh
+          source vendor/lineage/vars/aosp_target_release
+          export TARGET_ADVAN_X1_TWIN_STORAGE="$TWIN"
+          lunch "lineage_x1_mainline-${aosp_target_release}-userdebug"
+          m ${{ inputs.targets }}
+          df -h
+
+      - name: Package & verify recovery boot images
+        run: |
+          OUT="$GITHUB_WORKSPACE/los/out/target/product/x1_mainline"
+          PKG="$GITHUB_WORKSPACE/out"
+          mkdir -p "$PKG"
+          ls -lh "$OUT"/*.img || true
+          for img in boot.img vendor_boot.img ramdisk.img ramdisk-recovery.img; do
+            [ -f "$OUT/$img" ] && cp -f "$OUT/$img" "$PKG/"
+          done
+          [ -f "$PKG/boot.img" ] && [ -f "$PKG/vendor_boot.img" ]
+          cd "$PKG"
+          sha256sum *.img > sha256sums.txt
+          cat sha256sums.txt
+          XZ_OPT="-6 -T0" tar -cJf "$GITHUB_WORKSPACE/aosp-recovery-x1_mainline.tar.xz" *.img sha256sums.txt
+          ls -lh "$GITHUB_WORKSPACE/aosp-recovery-x1_mainline.tar.xz"
+
+      - name: Upload AOSP Recovery artifact
+        uses: actions/upload-artifact@v6
+        with:
+          name: aosp-recovery-x1_mainline
+          path: aosp-recovery-x1_mainline.tar.xz
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Publish rolling ci-recovery release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ci-recovery
+          name: AOSP / LineageOS 24 Recovery (x1_mainline rolling)
+          prerelease: true
+          make_latest: false
+          files: |
+            aosp-recovery-x1_mainline.tar.xz
+            out/boot.img
+            out/vendor_boot.img
+            out/sha256sums.txt
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -65,6 +65,8 @@ endif
 
 PRODUCT_PACKAGES += \
     init.mt6789.rc \
+    init.recovery.mt6789.rc \
+    recovery_udc_init \
     ueventd.mt6789.rc \
     modules.load.basic \
     modules.load.normal \

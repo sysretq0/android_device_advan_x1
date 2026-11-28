@@ -6,7 +6,7 @@ paired with `sysretq0/advan-x1-android-mainline`.
 
 ## Status
 
-Active bringup stage: **Stage 5a (Display pipeline bringup: MMSYS + MUTEX + SMI + IOMMU + mediatek-drm + DSC 1.1 + ICNL9922C + PWM + TPS65132)**.
+Active bringup stage: **Stage 6a (SPI0 + Chipone ICNL9922C Touch + MT6779 Keypad + Vibrator) & AOSP/LineageOS 24 Recovery**.
 `TARGET_INITIAL_BRINGUP := true` is enabled.
 
 | Feature | Works | Notes |
@@ -14,9 +14,11 @@ Active bringup stage: **Stage 5a (Display pipeline bringup: MMSYS + MUTEX + SMI 
 | Skeleton (`lunch` / CI) | yes | Stage 1 passed |
 | Kernel boot + UART0 / ramoops | yes | Stage 2 passed on live slot `_a` (8 CPUs, GICv3, clocks, pinctrl, WDT, `ttyS0`, 31 EMI-MPU carveouts, `ramoops@48090000`) |
 | SCPSYS + PMIC + UFS + init | yes (hw) | Stage 3 hardware passed on live slot `_a` (`mtk-power-controller`, `pwrap`, `mt6366`, `rtc0`, `mtk-pmic-keys`, `11270000.ufshci` `sda`/`sdb`/`sdc` + 68 GPT partitions) |
-| Shell + early adbd (MUSB) | yes (hw) | Stage 4 hardware passed on live slot `_a` (`imp_iic_wrap`, `i2c5`, `rt1711h 0-004e`, `u2phy0`, `musb-hdrc.1.auto` dual-role + ConfigFS FFS) |
-| Display (`swiftshader` -> `mesa`) | wip | Stage 5a active (`mmsys`, `disp_mutex`, `smi`, `disp_iommu`, `mediatek-drm` + DSC 1.1, `icnl9922c`, `disp_pwm0`, `tps65132`) |
-| Touch / Audio / Sensors / Wi-Fi / BT | no | Planned Stage 6 (one by one) |
+| Shell + early adbd (MUSB) | yes (hw) | Stage 4 hardware passed on live slot `_a` (`imp_iic_wrap`, `i2c5`, `rt1711h 0-004e`, `u2phy0`, `musb-hdrc` dual-role + ConfigFS FFS) |
+| Display (`mediatek-drm`) | yes (hw) | Stage 5a passed on live slot `_a` (all 10 DDP components, `icnl9922c`, `disp_pwm0`, `tps65132`, `fb0`) |
+| GPU (`panfrost` Mali-G57 MC2) | yes (hw) | Stage 5b passed on live slot `_a` (`13000000.gpu` id `0x9093`, `mfgcfg`, DRM minor 0) |
+| Touch / Keys / Haptics / Recovery | wip | Stage 6a + AOSP/LineageOS 24 recovery (`bootimage` + `vendorbootimage`) |
+| Audio / Sensors / Wi-Fi / BT | no | Planned Stage 6b–6f (one by one) |
 | SELinux enforcing | no | Planned Stage 7 |
 
 ## Before flashing the Android build

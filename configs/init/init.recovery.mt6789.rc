@@ -1,0 +1,16 @@
+#
+# SPDX-FileCopyrightText: The LineageOS Project
+# SPDX-License-Identifier: Apache-2.0
+#
+
+on early-init
+    chmod 0640 /sys/fs/pstore/console-ramoops-0
+    chmod 0640 /sys/fs/pstore/dmesg-ramoops-0
+
+on early-fs
+    setprop sys.usb.configfs 1
+    exec u:r:recovery:s0 -- /system/bin/recovery_udc_init
+
+on boot
+    # Ensure PWM backlight is visible in AOSP/LineageOS recovery
+    write /sys/class/backlight/backlight/brightness 80
