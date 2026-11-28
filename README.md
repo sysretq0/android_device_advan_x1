@@ -6,15 +6,15 @@ paired with `sysretq0/advan-x1-android-mainline`.
 
 ## Status
 
-Active bringup stage: **Stage 3 (SCPSYS + MT6366 PMIC + UFS 2.2 + inline crypto + first-stage init)**.
+Active bringup stage: **Stage 4 (IMP-I2C + RT1711H TCPC + USB2 T-PHY + MUSB dual-role + ConfigFS FFS)**.
 `TARGET_INITIAL_BRINGUP := true` is enabled.
 
 | Feature | Works | Notes |
 |---------|-------|-------|
 | Skeleton (`lunch` / CI) | yes | Stage 1 passed |
 | Kernel boot + UART0 / ramoops | yes | Stage 2 passed on live slot `_a` (8 CPUs, GICv3, clocks, pinctrl, WDT, `ttyS0`, 31 EMI-MPU carveouts, `ramoops@48090000`) |
-| SCPSYS + PMIC + UFS + init | wip | Stage 3 active (`pwrap`, `mt6366`, `11270000.ufshci` + `twinmeta`/`twindata`) |
-| Shell + early adbd (MUSB) | no | Planned Stage 4 |
+| SCPSYS + PMIC + UFS + init | yes (hw) | Stage 3 hardware passed on live slot `_a` (`pwrap`, `mt6366`, `rtc0`, `mtk-pmic-keys`, `11270000.ufshci` `sda`/`sdb`/`sdc` + 68 GPT partitions) |
+| Shell + early adbd (MUSB) | wip | Stage 4 active (`imp_iic_wrap`, `i2c5`, `rt1711h`, `u2phy0`, `11200000.usb` MUSB dual-role + ConfigFS FFS) |
 | Display (`swiftshader` -> `mesa`) | no | Planned Stage 5 |
 | Touch / Audio / Sensors / Wi-Fi / BT | no | Planned Stage 6 (one by one) |
 | SELinux enforcing | no | Planned Stage 7 |
