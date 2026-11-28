@@ -37,4 +37,4 @@ cp -f "$TMP/kernelrelease.txt" "$TMP/ack_sha.txt" "$TMP/sha256sums.txt" "$DEST/"
 
 echo "Staged prebuilt kernel ($(cat "$DEST/kernelrelease.txt" 2>/dev/null || echo unknown)) -> $DEST"
 ls -lh "$DEST/Image.gz" "$DEST/dtb/mt6789-advan-x1.dtb"
-echo "vendor_dlkm modules: $(ls "$DEST/vendor_dlkm"/*.ko | wc -l)"
+echo "vendor_dlkm modules: $(find "$DEST/vendor_dlkm" -maxdepth 1 -name '*.ko' | wc -l)"
