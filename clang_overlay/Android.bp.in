@@ -1,0 +1,356 @@
+// Minimal overlay of prebuilts/clang/host/linux-x86. The actual Clang tree is
+// a symlink to the pinned, ccached Google Clang restored by the workflow, so
+// Soong resolves libc++_static from the user's own toolchain instead of a
+// second AOSP prebuilt checkout.
+package {
+    default_applicable_licenses: ["Android-Apache-2.0"],
+}
+
+cc_defaults {
+    name: "libc++-device-base-default",
+    device_supported: true,
+    ramdisk_available: true,
+    vendor_ramdisk_available: true,
+    recovery_available: true,
+    native_bridge_supported: true,
+    sdk_version: "minimum",
+}
+
+cc_defaults {
+    name: "libc++-device-default",
+    defaults: ["libc++-device-base-default"],
+    vendor_available: true,
+    product_available: true,
+    apex_available: [
+        "//apex_available:platform",
+        "//apex_available:anyapex",
+    ],
+}
+
+llvm_prebuilt_library_static {
+    name: "libc++_static",
+    host_supported: true,
+    defaults: ["libc++-device-default"],
+    stl: "none",
+}
+
+cc_prebuilt_library_static {
+    name: "libc++demangle",
+    host_supported: false,
+    sdk_version: "minimum",
+    recovery_available: true,
+    ramdisk_available: true,
+    vendor_ramdisk_available: true,
+    vendor_available: true,
+    product_available: true,
+    apex_available: [
+        "//apex_available:platform",
+        "//apex_available:anyapex",
+    ],
+    stl: "none",
+    system_shared_libs: [],
+    sanitize: {
+        never: true,
+    },
+    target: {
+        android_arm64: {
+            srcs: ["clang-r614150/android_libc++/platform/aarch64/lib/libc++demangle.a"],
+        },
+    },
+}
+
+// Shared libc++ (device + host), required by hidl_error_test and other
+// modules that link libc++ dynamically, and by the ART host-test packagers
+// (art_common_host_test_*_libs) which reference ":libc++" for both the
+// 64-bit and the 32-bit host variants. Mirrors the AOSP
+// llvm_prebuilt_library_shared "libc++" (same .so layout as libc++_static).
+// double_loadable is required: liblog (an LL-NDK library) links libc++, and
+// Soong refuses an LL-NDK lib linking a lib that is not LL-NDK, VNDK-SP, or
+// double_loadable. (llndk is a map property, not a bool, so it cannot be set
+// to true here; double_loadable is the bool that satisfies the same check.)
+cc_prebuilt_library_shared {
+    name: "libc++",
+    host_supported: true,
+    sdk_version: "minimum",
+    double_loadable: true,
+    recovery_available: true,
+    ramdisk_available: true,
+    vendor_ramdisk_available: true,
+    vendor_available: true,
+    product_available: true,
+    apex_available: [
+        "//apex_available:platform",
+        "//apex_available:anyapex",
+    ],
+    stl: "none",
+    sanitize: {
+        never: true,
+    },
+    target: {
+        android_arm64: {
+            srcs: ["clang-r614150/android_libc++/platform/aarch64/lib/libc++.so"],
+            export_include_dirs: [
+                "clang-r614150/android_libc++/platform/aarch64/include/c++/v1",
+                "clang-r614150/include/c++/v1",
+            ],
+        },
+        linux_glibc_x86_64: {
+            srcs: ["clang-r614150/lib/x86_64-unknown-linux-gnu/libc++.so"],
+            export_include_dirs: [
+                "clang-r614150/include/x86_64-unknown-linux-gnu/c++/v1",
+                "clang-r614150/include/c++/v1",
+            ],
+        },
+        linux_glibc_x86: {
+            srcs: ["clang-r614150/lib/i386-unknown-linux-gnu/libc++.so"],
+            export_include_dirs: [
+                "clang-r614150/include/i386-unknown-linux-gnu/c++/v1",
+                "clang-r614150/include/c++/v1",
+            ],
+        },
+    },
+}
+
+// Compiler-rt builtins, required by hidl_error_test (and any module linking
+// compiler-rt). AOSP defines this as libclang_rt_prebuilt_library_static
+// (a type from the prebuilts/clang Go plugin); here it is a plain
+// cc_prebuilt_library_static with the same per-arch .a files.
+cc_prebuilt_library_static {
+    name: "libclang_rt.builtins",
+    host_supported: true,
+    sdk_version: "minimum",
+    recovery_available: true,
+    ramdisk_available: true,
+    vendor_ramdisk_available: true,
+    vendor_available: true,
+    product_available: true,
+    apex_available: [
+        "//apex_available:platform",
+        "//apex_available:anyapex",
+    ],
+    stl: "none",
+    no_libcrt: true,
+    system_shared_libs: [],
+    sanitize: {
+        never: true,
+    },
+    target: {
+        android_arm64: {
+            srcs: ["clang-r614150/lib/clang/23/lib/linux/libclang_rt.builtins-aarch64-android.a"],
+        },
+        linux_glibc_x86_64: {
+            srcs: ["clang-r614150/lib/clang/23/lib/x86_64-unknown-linux-gnu/libclang_rt.builtins.a"],
+        },
+        linux_glibc_x86: {
+            srcs: ["clang-r614150/lib/clang/23/lib/i386-unknown-linux-gnu/libclang_rt.builtins.a"],
+        },
+    },
+}
+
+// bionic libc exports the unwinder API, so it needs the AOSP-specific
+// libunwind-exported.a from the Clang prebuilt. Define it here because the
+// prebuilts/clang/host/linux-x86 repo is replaced by the ccached Clang tree.
+cc_prebuilt_library_static {
+    name: "libunwind-exported",
+    host_supported: false,
+    sdk_version: "minimum",
+    recovery_available: true,
+    vendor_available: true,
+    product_available: true,
+    native_bridge_supported: true,
+    apex_available: [
+        "//apex_available:platform",
+        "//apex_available:anyapex",
+    ],
+    stl: "none",
+    no_libcrt: true,
+    system_shared_libs: [],
+    sanitize: {
+        never: true,
+    },
+    target: {
+        android_arm: {
+            srcs: ["clang-r614150/lib/clang/23/lib/linux/arm/libunwind-exported.a"],
+        },
+        android_arm64: {
+            srcs: ["clang-r614150/lib/clang/23/lib/linux/aarch64/libunwind-exported.a"],
+        },
+        android_x86: {
+            srcs: ["clang-r614150/lib/clang/23/lib/linux/i386/libunwind-exported.a"],
+        },
+        android_x86_64: {
+            srcs: ["clang-r614150/lib/clang/23/lib/linux/x86_64/libunwind-exported.a"],
+        },
+    },
+}
+
+// watchdogd and other recovery executables link the unwinder and the minimal
+// UBSan runtime. Define them with the same Clang plugin module types as AOSP so
+// the load hooks derive per-arch srcs from the pinned cached Clang tree.
+llvm_prebuilt_library_static {
+    name: "libunwind",
+    host_supported: false,
+    sdk_version: "minimum",
+    recovery_available: true,
+    ramdisk_available: true,
+    vendor_ramdisk_available: true,
+    vendor_available: true,
+    product_available: true,
+    native_bridge_supported: true,
+    apex_available: [
+        "//apex_available:platform",
+        "//apex_available:anyapex",
+    ],
+    stl: "none",
+    no_libcrt: true,
+    system_shared_libs: [],
+    sanitize: {
+        never: true,
+    },
+}
+
+libclang_rt_prebuilt_library_static {
+    name: "libclang_rt.ubsan_minimal",
+    sdk_version: "24",
+    vendor_available: true,
+    product_available: true,
+    recovery_available: true,
+    ramdisk_available: true,
+    vendor_ramdisk_available: true,
+    double_loadable: true,
+    host_supported: true,
+    native_bridge_supported: true,
+    apex_available: [
+        "//apex_available:platform",
+        "//apex_available:anyapex",
+    ],
+}
+
+// arm32 libc exports these builtins from libc.so; arm64 builds don't use it,
+// but defining it avoids a missing-module error for the 32-bit device variant.
+libclang_rt_prebuilt_library_static {
+    name: "libclang_rt.builtins-exported",
+    lib_name: "libclang_rt.builtins",
+    suffix: "-exported",
+    sdk_version: "minimum",
+    recovery_available: true,
+    vendor_available: true,
+    product_available: true,
+    native_bridge_supported: true,
+    host_supported: true,
+    stl: "none",
+    no_libcrt: true,
+    system_shared_libs: [],
+    sanitize: {
+        never: true,
+    },
+    apex_available: [
+        "//apex_available:platform",
+        "//apex_available:anyapex",
+    ],
+}
+
+// linker.recovery uses the no-exception libc++ variants (the dynamic linker
+// cannot use the per-thread EH globals pointer). The pinned Clang tree ships
+// these in android_libc++/platform_noexcept/<arch>/lib/.
+cc_prebuilt_library_static {
+    name: "libc++_static_noexcept",
+    sdk_version: "minimum",
+    recovery_available: true,
+    ramdisk_available: true,
+    vendor_ramdisk_available: true,
+    vendor_available: true,
+    product_available: true,
+    native_bridge_supported: true,
+    apex_available: [
+        "//apex_available:platform",
+        "//apex_available:anyapex",
+    ],
+    stl: "none",
+    no_libcrt: true,
+    system_shared_libs: [],
+    sanitize: {
+        never: true,
+    },
+    target: {
+        android_arm: {
+            srcs: ["clang-r614150/android_libc++/platform_noexcept/arm/lib/libc++_static_noexcept.a"],
+export_include_dirs: [
+                "clang-r614150/android_libc++/platform_noexcept/arm/include/c++/v1",
+                "clang-r614150/include/c++/v1",
+            ],
+        },
+        android_arm64: {
+            srcs: ["clang-r614150/android_libc++/platform_noexcept/aarch64/lib/libc++_static_noexcept.a"],
+export_include_dirs: [
+                "clang-r614150/android_libc++/platform_noexcept/aarch64/include/c++/v1",
+                "clang-r614150/include/c++/v1",
+            ],
+        },
+        android_x86: {
+            srcs: ["clang-r614150/android_libc++/platform_noexcept/i386/lib/libc++_static_noexcept.a"],
+export_include_dirs: [
+                "clang-r614150/android_libc++/platform_noexcept/i386/include/c++/v1",
+                "clang-r614150/include/c++/v1",
+            ],
+        },
+        android_x86_64: {
+            srcs: ["clang-r614150/android_libc++/platform_noexcept/x86_64/lib/libc++_static_noexcept.a"],
+export_include_dirs: [
+                "clang-r614150/android_libc++/platform_noexcept/x86_64/include/c++/v1",
+                "clang-r614150/include/c++/v1",
+            ],
+        },
+    },
+}
+
+cc_prebuilt_library_static {
+    name: "libc++demangle_noexcept",
+    sdk_version: "minimum",
+    recovery_available: true,
+    ramdisk_available: true,
+    vendor_ramdisk_available: true,
+    vendor_available: true,
+    product_available: true,
+    native_bridge_supported: true,
+    apex_available: [
+        "//apex_available:platform",
+        "//apex_available:anyapex",
+    ],
+    stl: "none",
+    no_libcrt: true,
+    system_shared_libs: [],
+    sanitize: {
+        never: true,
+    },
+    target: {
+        android_arm: {
+            srcs: ["clang-r614150/android_libc++/platform_noexcept/arm/lib/libc++demangle_noexcept.a"],
+export_include_dirs: [
+                "clang-r614150/android_libc++/platform_noexcept/arm/include/c++/v1",
+                "clang-r614150/include/c++/v1",
+            ],
+        },
+        android_arm64: {
+            srcs: ["clang-r614150/android_libc++/platform_noexcept/aarch64/lib/libc++demangle_noexcept.a"],
+export_include_dirs: [
+                "clang-r614150/android_libc++/platform_noexcept/aarch64/include/c++/v1",
+                "clang-r614150/include/c++/v1",
+            ],
+        },
+        android_x86: {
+            srcs: ["clang-r614150/android_libc++/platform_noexcept/i386/lib/libc++demangle_noexcept.a"],
+export_include_dirs: [
+                "clang-r614150/android_libc++/platform_noexcept/i386/include/c++/v1",
+                "clang-r614150/include/c++/v1",
+            ],
+        },
+        android_x86_64: {
+            srcs: ["clang-r614150/android_libc++/platform_noexcept/x86_64/lib/libc++demangle_noexcept.a"],
+export_include_dirs: [
+                "clang-r614150/android_libc++/platform_noexcept/x86_64/include/c++/v1",
+                "clang-r614150/include/c++/v1",
+            ],
+        },
+    },
+}

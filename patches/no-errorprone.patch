@@ -1,0 +1,36 @@
+diff --git a/art/tools/ahat/Android.bp b/art/tools/ahat/Android.bp
+--- a/art/tools/ahat/Android.bp	2026-11-30 11:39:42.201969687 +0700
++++ b/art/tools/ahat/Android.bp	2026-11-30 11:39:42.266194198 +0700
+@@ -37,7 +37,7 @@
+         "-Werror",
+     ],
+     errorprone: {
+-        enabled: true,
++        enabled: false,
+     },
+ }
+ 
+diff --git a/frameworks/base/packages/Android.bp b/frameworks/base/packages/Android.bp
+--- a/frameworks/base/packages/Android.bp	2026-11-30 11:39:42.292891366 +0700
++++ b/frameworks/base/packages/Android.bp	2026-11-30 11:39:42.351359984 +0700
+@@ -25,7 +25,7 @@
+ java_defaults {
+     name: "platform_app_defaults",
+     errorprone: {
+-        enabled: true,
++        enabled: false,
+         extra_check_modules: ["error_prone_android_framework"],
+         javacflags: [
+             // We're less worried about performance in app code
+diff --git a/build/soong/java/config/error_prone.go b/build/soong/java/config/error_prone.go
+--- a/build/soong/java/config/error_prone.go
++++ b/build/soong/java/config/error_prone.go
+@@ -25,7 +25,7 @@
+ 	ErrorProneChecksWarning         []string
+ 	ErrorProneChecksDefaultDisabled []string
+ 	ErrorProneChecksOff             []string
+-	ErrorProneFlags                 []string
++	ErrorProneFlags                 = []string{"-Xplugin:ErrorProne"} // minimal tree: no external/error_prone
+ )
+ 
+ // Wrapper that grabs value of val late so it can be initialized by a later module's init function

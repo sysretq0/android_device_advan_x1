@@ -1,0 +1,20 @@
+package {
+    default_applicable_licenses: ["Android-Apache-2.0"],
+}
+
+bootstrap_go_package {
+    name: "soong-clang-prebuilts",
+    pkgPath: "android/soong/prebuilts/clang/host/linux-x86/clangprebuilts",
+    deps: [
+        "blueprint",
+        "blueprint-proptools",
+        "soong-android",
+        "soong-cc",
+        "soong-cc-config",
+        "soong-genrule",
+    ],
+    srcs: [
+        "clangprebuilts.go",
+    ],
+    pluginFor: ["soong_build"],
+}

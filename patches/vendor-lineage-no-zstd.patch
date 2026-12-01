@@ -1,0 +1,16 @@
+diff --git a/config/common_mobile_full.mk b/config/common_mobile_full.mk
+--- a/config/common_mobile_full.mk
++++ b/config/common_mobile_full.mk
+@@ -26,9 +26,10 @@
+ endif
+ 
+ # Extra cmdline tools
++# zstd is a host tool in external/zstd; Make rejects host modules in
++# PRODUCT_PACKAGES, and recovery does not install it on the device.
+ PRODUCT_PACKAGES += \
+-    unrar \
+-    zstd
++    unrar
+ 
+ # Fonts
+ PRODUCT_PACKAGES += \

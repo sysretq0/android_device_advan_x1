@@ -1,0 +1,245 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Minimal manifest for the x1_mainline recovery CI.
+
+  Project list derived from the TWRP minimal manifest (content only), remapped
+  to the branches this device actually builds against: LineageOS 24 / AOSP 17
+  plus the mainline/common trees. Nothing outside this list is synced.
+-->
+<manifest>
+  <remote name="aosp"
+          fetch="https://android.googlesource.com"
+          revision="refs/tags/android-17.0.0_r1" />
+  <remote name="lineage"
+          fetch="https://github.com/"
+          revision="lineage-24.0" />
+  <remote name="Mainline"
+          fetch="https://github.com/me-cafebabe-aosp-mainline"
+          revision="lineage-24.0" />
+  <remote name="sysretq0"
+          fetch="https://github.com/sysretq0"
+          revision="main" />
+
+  <default revision="refs/heads/lineage-24.0" remote="lineage"
+           sync-c="true" sync-j="4" />
+
+  <!-- Recovery source + Soong build system -->
+  <project path="bootable/recovery" name="LineageOS/android_bootable_recovery" remote="lineage" />
+  <project path="build/make" name="LineageOS/android_build" remote="lineage">
+    <!-- Upstream default.xml linkfiles; build/envsetup.sh lives in build/make -->
+    <linkfile src="CleanSpec.mk" dest="build/CleanSpec.mk" />
+    <linkfile src="buildspec.mk.default" dest="build/buildspec.mk.default" />
+    <linkfile src="core" dest="build/core" />
+    <linkfile src="envsetup.sh" dest="build/envsetup.sh" />
+    <linkfile src="target" dest="build/target" />
+    <linkfile src="tools" dest="build/tools" />
+  </project>
+  <project path="build/soong" name="LineageOS/android_build_soong" remote="lineage" />
+  <project path="build/blueprint" name="platform/build/blueprint" remote="aosp" />
+  <project path="build/pesto" name="platform/build/pesto" remote="aosp" />
+  <project path="build/release" name="platform/build/release" remote="aosp" />
+  <project path="vendor/lineage" name="LineageOS/android_vendor_lineage" remote="lineage" />
+
+  <!-- Prebuilt toolchain + core host libraries -->
+  <project path="prebuilts/build-tools" name="platform/prebuilts/build-tools" remote="aosp" />
+  <!-- Host C++ sysroot used by clang sysroot for linux_glibc variants
+       (e.g. external/icu icu4c). Without it libc++ headers cannot find
+       ldiv_t/lldiv_t from glibc. -->
+  <project path="prebuilts/gcc/linux-x86/host/x86_64-linux-glibc2.17-4.8" name="platform/prebuilts/gcc/linux-x86/host/x86_64-linux-glibc2.17-4.8" remote="aosp" />
+  <project path="prebuilts/go/linux-x86" name="platform/prebuilts/go/linux-x86" remote="aosp" />
+  <project path="prebuilts/siso" name="platform/prebuilts/siso" remote="aosp" />
+  <!-- Rust stdlib Soong modules (libstd, rust_static_std) used by system/core/trusty
+       and simpleperf; blobs are fetched on demand by the partial clone and the
+       host toolchain still comes from the ccached Google Clang above. -->
+  <project path="prebuilts/rust-toolchain/linux-x86" name="platform/prebuilts/rust-toolchain/linux-x86" remote="aosp" />
+  <!-- Prebuilt SDK (prebuilt_apis "sdk") generates the *.api.combined.*.latest filegroups required by java_sdk_library modules -->
+  <!-- Host JDK: javac is required by build/make backported_fixes and other
+       host Java tools used while packaging boot/vendor_boot. -->
+  <!-- protobuf java-lite host build needs JDK8 rt.jar/jce.jar. -->
+  <project path="prebuilts/jdk/jdk8" name="platform/prebuilts/jdk/jdk8" remote="aosp" />
+  <project path="prebuilts/jdk/jdk21" name="platform/prebuilts/jdk/jdk21" remote="aosp" />
+  <project path="prebuilts/sdk" name="platform/prebuilts/sdk" remote="aosp" />
+  <!-- prebuilts/misc defines commons-cli-1.2 (required by xsdc) -->
+  <project path="prebuilts/misc" name="platform/prebuilts/misc" remote="aosp" />
+  <!-- okhttp required by art-bootclasspath-fragment -->
+  <project path="external/okhttp" name="platform/external/okhttp" remote="aosp" />
+  <!-- bouncycastle required by art-bootclasspath-fragment -->
+  <project path="external/bouncycastle" name="platform/external/bouncycastle" remote="aosp" />
+  <!-- apache-xml required by art-bootclasspath-fragment -->
+  <project path="external/apache-xml" name="platform/external/apache-xml" remote="aosp" />
+  <!-- conscrypt-for-host required by conscrypt-fuzzer (art/build) -->
+  <project path="external/conscrypt" name="platform/external/conscrypt" remote="aosp" />
+  <!-- auto_value_annotations / auto_value_plugin / auto_service_annotations / auto_service_plugin required by cts tests -->
+  <project path="external/auto" name="platform/external/auto" remote="aosp" />
+  <!-- system/usb (aoad_fuzzer) required by sepolicy ServiceFuzzerBindings -->
+  <project path="system/usb" name="platform/system/usb" remote="aosp" />
+  <!-- modules-utils test defaults required by frameworks/base tests -->
+  <project path="frameworks/libs/modules-utils" name="platform/frameworks/libs/modules-utils" remote="aosp" />
+  <!-- bpf_cc_defaults required by Connectivity bpf/loader -->
+  <project path="system/bpf" name="platform/system/bpf" remote="aosp" />
+  <!-- elfutils_transitive_defaults required by ART test defaults -->
+  <project path="external/elfutils" name="platform/external/elfutils" remote="aosp" />
+  <!-- ART core stubs required by Soong core-libraries -->
+  <project path="libcore" name="platform/libcore" remote="aosp" />
+  <!-- ART core library stubs required by Soong core-libraries -->
+  <project path="art" name="platform/art" remote="aosp" />
+  <!-- libnativehelper required by libnativehelper.ndk (module_ndk_libs) -->
+  <project path="libnativehelper" name="platform/libnativehelper" remote="aosp" />
+  <!-- erofs-utils_export_defaults required by system/apex apex-ls -->
+  <project path="external/erofs-utils" name="platform/external/erofs-utils" remote="aosp" />
+  <!-- libsnapshot_cow_defaults + libsnapshot_hal_deps required by system/extras lpdumpd -->
+  <project path="system/fs/fs_mgr" name="platform/system/fs/fs_mgr" remote="aosp" />
+  <!-- libadbd_binary_dependencies required by recovery minadbd -->
+  <project path="packages/modules/adb" name="platform/packages/modules/adb" remote="aosp" />
+  <!-- libhwbinder-impl-shared-libs required by system/libhidl -->
+  <project path="system/libhwbinder" name="platform/system/libhwbinder" remote="aosp" />
+  <project path="external/golang-protobuf" name="platform/external/golang-protobuf" remote="aosp" />
+  <project path="external/go-cmp" name="platform/external/go-cmp" remote="aosp" />
+  <project path="external/pogreb" name="platform/external/pogreb" remote="aosp" />
+  <project path="external/starlark-go" name="platform/external/starlark-go" remote="aosp" />
+  <!-- Recovery localized text images: zopflipng compresses the generated PNGs
+       and icu4j is a static_lib of bootable/recovery RecoveryImageGenerator. -->
+  <!-- bionic generate-version-script host tool links libsqlite. -->
+  <project path="external/sqlite" name="platform/external/sqlite" remote="aosp" />
+  <project path="external/zopfli" name="platform/external/zopfli" remote="aosp" />
+  <project path="external/icu" name="platform/external/icu" remote="aosp" />
+  <project path="external/zlib" name="platform/external/zlib" remote="aosp" />
+  <!-- libc++_static injected by Soong cc defaults; defined by libcxx/libcxxabi -->
+  <project path="external/libcxx" name="platform/external/libcxx" remote="aosp" />
+  <project path="external/libcxxabi" name="platform/external/libcxxabi" remote="aosp" />
+  <!-- Rust crates: protoc-gen-rs host tool (aconfig codegen) and the
+       icu_casemap/icu_collections/icu_properties crates behind
+       bionic libicu4x_bionic. -->
+  <!-- aconfig Rust/C++ bridge: libaconfig_storage_file uses #[cxx::bridge]. -->
+  <project path="external/rust/cxx" name="platform/external/rust/cxx" remote="aosp" />
+  <project path="external/rust/android-crates-io" name="platform/external/rust/android-crates-io" remote="aosp" />
+  <project path="external/protobuf" name="platform/external/protobuf" remote="aosp" />
+  <!-- absl_notls_defaults required by protobuf lite (generated by abseil-cpp) -->
+  <project path="external/abseil-cpp" name="platform/external/abseil-cpp" remote="aosp" />
+  <!-- junit + tradefed required by platform_testing stub tests -->
+  <project path="external/junit" name="platform/external/junit" remote="aosp" />
+  <project path="bionic" name="platform/bionic" remote="aosp" />
+  <project path="system/core" name="platform/system/core" remote="aosp" />
+  <!-- HIDL libhidlbase needs libfmq-base and fmq/MQDescriptorBase.h. -->
+  <!-- libfs_mgr recovery variant needs libgsi. -->
+  <project path="system/gsid" name="platform/system/gsid" remote="aosp" />
+  <!-- Recovery/ramdisk native libraries for init and adbd. -->
+  <project path="system/unwinding" name="platform/system/unwinding" remote="aosp" />
+  <project path="system/libprocinfo" name="platform/system/libprocinfo" remote="aosp" />
+  <project path="system/memory/lmkd" name="platform/system/memory/lmkd" remote="aosp" />
+  <project path="system/libfmq" name="platform/system/libfmq" remote="aosp" />
+  <project path="system/libbase" name="platform/system/libbase" remote="aosp" />
+  <!-- liblog moved to system/logging (recovery_available); required by mesa, linkerconfig, etc. -->
+  <project path="system/logging" name="platform/system/logging" remote="aosp" />
+  <!-- fmtlib_headers required by libbase_headers -->
+  <project path="external/fmtlib" name="platform/external/fmtlib" remote="aosp" />
+  <!-- libchrome-gestures (+headers) required by inputflinger/inputreader -->
+  <project path="external/libchrome-gestures" name="platform/external/libchrome-gestures" remote="aosp" />
+  <!-- AIDL-generated audio.common.types / soundtrigger types consumed by frameworks/av -->
+  <project path="system/hardware/interfaces" name="platform/system/hardware/interfaces" remote="aosp" />
+  <!-- mesa_platform_virtgpu_defaults used by goldfish hwc3 -->
+  <project path="external/mesa3d" name="platform/external/mesa3d" remote="aosp" />
+  <!-- wpa_supplicant_cflags_default used by goldfish wifi -->
+  <project path="external/wpa_supplicant_8" name="platform/external/wpa_supplicant_8" remote="aosp" />
+  <!-- skia_deps required by cts security-bulletin test -->
+  <project path="external/skia" name="platform/external/skia" remote="aosp" />
+  <!-- simpleperf_static_libs required by cts simpleperf test -->
+  <project path="system/extras" name="platform/system/extras" remote="aosp" />
+  <!-- Soong module type definitions (aidl_interface, xsd_config, hidl_*, vintf_*) -->
+  <!-- Boot/vendor-boot image host tools: mkbootimg, unpack_bootimg and
+       bootimg_headers (system/tools/mkbootimg); mkdtimg/mkdtboimg (libufdt). -->
+  <!-- charger sysprop generation host tool needs sysprop_cpp +
+       libpropertyinfoserializer. -->
+  <project path="system/tools/sysprop" name="platform/system/tools/sysprop" remote="aosp" />
+  <project path="system/tools/mkbootimg" name="platform/system/tools/mkbootimg" remote="aosp" />
+  <project path="system/libufdt" name="platform/system/libufdt" remote="aosp" />
+  <project path="system/tools/aidl" name="platform/system/tools/aidl" remote="aosp" />
+  <project path="system/tools/hidl" name="platform/system/tools/hidl" remote="aosp" />
+  <project path="system/tools/xsdc" name="platform/system/tools/xsdc" remote="aosp" />
+  <project path="system/libhidl" name="platform/system/libhidl" remote="aosp" />
+  <project path="system/libvintf" name="platform/system/libvintf" remote="aosp" />
+  <!-- vintf_compatibility_matrix module type is in hardware/interfaces -->
+  <project path="hardware/interfaces" name="LineageOS/android_hardware_interfaces" remote="lineage" />
+  <!-- libhardware_headers required by hwvulkan_headers (frameworks/native/vulkan) -->
+  <project path="hardware/libhardware" name="platform/hardware/libhardware" remote="aosp" />
+  <project path="frameworks/hardware/interfaces" name="LineageOS/android_frameworks_hardware_interfaces" remote="lineage" />
+  <project path="frameworks/proto_logging" name="platform/frameworks/proto_logging" remote="aosp" />
+  <project path="system/apex" name="platform/system/apex" remote="aosp" />
+  <!-- linkerconfig required by runtime-module-host-exports (bionic/apex) -->
+  <project path="system/linkerconfig" name="platform/system/linkerconfig" remote="aosp" />
+  <project path="packages/modules/common" name="platform/packages/modules/common" remote="aosp" />
+  <!-- bootstrap rule providers referenced by hardware/interfaces -->
+  <project path="kernel/configs" name="LineageOS/android_kernel_configs" remote="lineage" />
+  <project path="system/sepolicy" name="LineageOS/android_system_sepolicy" remote="lineage" />
+  <project path="frameworks/native" name="platform/frameworks/native" remote="aosp" />
+  <project path="frameworks/base" name="LineageOS/android_frameworks_base" remote="lineage" />
+  <project path="system/keymaster" name="platform/system/keymaster" remote="aosp" />
+  <!-- cuttlefish soong_namespace imports frameworks/av audiopolicy namespaces -->
+  <project path="frameworks/av" name="LineageOS/android_frameworks_av" remote="lineage" />
+  <project path="toolchain/pgo-profiles" name="toolchain/pgo-profiles" remote="aosp" />
+
+  <!-- Recovery native library closure (dependencies of bootable/recovery,
+       minadbd, fs_mgr, libsnapshot and libziparchive). All at the pinned AOSP
+       tag; added together so one sync covers the whole layer. -->
+  <!-- bionic libm on ARM64 links libarm-optimized-routines-math/string/mem. -->
+  <project path="external/arm-optimized-routines" name="platform/external/arm-optimized-routines" remote="aosp" />
+  <project path="external/avb" name="platform/external/avb" remote="aosp" />
+  <project path="external/boringssl" name="platform/external/boringssl" remote="aosp" />
+  <project path="external/brotli" name="platform/external/brotli" remote="aosp" />
+  <project path="external/e2fsprogs" name="platform/external/e2fsprogs" remote="aosp" />
+  <!-- bionic portable-simd (strlen/memchr) needs highway SIMD headers. -->
+  <project path="external/google-highway" name="platform/external/google-highway" remote="aosp" />
+  <project path="external/googletest" name="platform/external/googletest" remote="aosp" />
+  <!-- bionic libc whole_static_libs: scudo, gwp_asan and its headers. -->
+  <project path="external/gwp_asan" name="platform/external/gwp_asan" remote="aosp" />
+  <project path="external/scudo" name="platform/external/scudo" remote="aosp" />
+  <project path="external/gptfdisk" name="LineageOS/android_external_gptfdisk" remote="lineage" />
+  <project path="external/jsoncpp" name="platform/external/jsoncpp" remote="aosp" />
+  <project path="external/libchrome" name="platform/external/libchrome" remote="aosp" />
+  <!-- bionic libc_bionic whole_static_libs: llvmlibc (search/stdlib/wchar). -->
+  <project path="external/llvm-libc" name="platform/external/llvm-libc" remote="aosp" />
+  <project path="external/libdrm" name="platform/external/libdrm" remote="aosp" />
+  <project path="external/libpng" name="platform/external/libpng" remote="aosp" />
+  <project path="external/lz4" name="platform/external/lz4" remote="aosp" />
+  <project path="external/mdnsresponder" name="platform/external/mdnsresponder" remote="aosp" />
+  <!-- libselinux recovery variant needs libpcre2. -->
+  <project path="external/pcre" name="platform/external/pcre" remote="aosp" />
+  <project path="external/selinux" name="platform/external/selinux" remote="aosp" />
+  <project path="external/tinyxml2" name="platform/external/tinyxml2" remote="aosp" />
+  <project path="external/zstd" name="platform/external/zstd" remote="aosp" />
+  <!-- JCommander for build/make/backported_fixes host tools. -->
+  <project path="external/jcommander" name="platform/external/jcommander" remote="aosp" />
+  <!-- Native library closure for recovery executables (adbd, fastbootd,
+       init, update_engine_sideload, fec, linker, assemble_vintf). -->
+  <project path="external/libcap" name="platform/external/libcap" remote="aosp" />
+  <project path="external/minijail" name="platform/external/minijail" remote="aosp" />
+  <project path="external/liburing" name="platform/external/liburing" remote="aosp" />
+  <project path="external/fec" name="platform/external/fec" remote="aosp" />
+  <project path="external/lzma" name="platform/external/lzma" remote="aosp" />
+  <project path="external/xz-embedded" name="platform/external/xz-embedded" remote="aosp" />
+  <project path="external/bzip2" name="platform/external/bzip2" remote="aosp" />
+  <project path="external/libevent" name="platform/external/libevent" remote="aosp" />
+  <project path="external/libbrillo" name="platform/external/libbrillo" remote="aosp" />
+  <project path="external/modp_b64" name="platform/external/modp_b64" remote="aosp" />
+  <project path="external/bsdiff" name="platform/external/bsdiff" remote="aosp" />
+  <project path="external/puffin" name="platform/external/puffin" remote="aosp" />
+  <project path="external/zucchini" name="platform/external/zucchini" remote="aosp" />
+  <!-- Recovery text image generator needs these font files. -->
+  <project path="external/roboto-fonts" name="platform/external/roboto-fonts" remote="aosp" />
+  <project path="external/noto-fonts" name="platform/external/noto-fonts" remote="aosp" />
+  <!-- GKI code location: libkver is used by system/libvintf (VINTF checks) -->
+  <project path="packages/modules/Gki" name="platform/packages/modules/Gki" remote="aosp" />
+  <project path="system/libziparchive" name="platform/system/libziparchive" remote="aosp" />
+  <project path="system/update_engine" name="platform/system/update_engine" remote="aosp" />
+  <project path="system/vold" name="platform/system/vold" remote="aosp" />
+
+  <!-- mainline/common namespaces -->
+  <project path="device/mainline/common" name="android_device_mainline_common" remote="Mainline" />
+  <project path="hardware/mainline/common" name="android_hardware_mainline_common" remote="Mainline" />
+  <project path="vendor/mainline" name="android_vendor_mainline" remote="Mainline" />
+  <project path="external/linux-firmware-mainline" name="android_external_linux-firmware-mainline" remote="Mainline" />
+
+  <!-- Advan X1 device + firmware -->
+  <project path="device/advan/x1_mainline" name="android_device_advan_x1" remote="sysretq0" />
+  <project path="vendor/advan/x1_mainline" name="android_vendor_advan_x1" remote="sysretq0" />
+</manifest>

@@ -1,0 +1,1554 @@
+// Upstream LineageOS 24 / AOSP 17 dropped tools/lint/common/Android.bp (which
+// defined AndroidLintCheckerTestDefaults) but cts/tools/lint still references
+// it. This non-fuzz recovery tree never builds the lint test, so provide an
+// empty defaults module to keep Soong's analysis phase satisfied.
+java_defaults {
+    name: "AndroidLintCheckerTestDefaults",
+}
+
+// rust_static_std is a defaults entry (not a toolchain) referenced by
+// system/core/debuggerd and simpleperf; it is not defined in this minimal tree.
+cc_defaults {
+    name: "rust_static_std",
+}
+
+// Hosted-build helper defaults referenced by build/make and platform_testing
+// but never used by the boot/vendor_boot recovery targets.
+cc_defaults {
+    name: "llvm-build-host-tools-defaults",
+}
+python_defaults {
+    name: "PASIT-defaults",
+}
+
+// AndroidGlobalLintChecker is the global lint checker (tools/lint_checks).
+// Soong's lint integration references it from Java modules (e.g.
+// conscrypt-fuzzer in art/build), but this recovery build never runs lint.
+// An empty host library satisfies bootstrap; the real checker lives in
+// tools/lint_checks (which would pull in lint_api / AndroidCommonLint from
+// tools/base). Do not add that repo for a check that never runs here.
+java_library_host {
+    name: "AndroidGlobalLintChecker",
+}
+
+// Java libraries used only by cts host test tools (vogarexpect, api-map) and
+// the Connectivity hiddenapi generator (NetHiddenApiListGenerator). None are
+// in the boot/vendor_boot dependency closure; they are referenced only because
+// Soong parses every Android.bp in the tree. Empty stubs satisfy bootstrap.
+// The real libraries live in external/guava, external/apache-commons-math,
+// external/jsr305, external/ow2-asm, and the Kotlin prebuilts — do not add
+// those repos for test tools the recovery build never compiles.
+// NOTE (batch diagnostic, patch 43): every java_library stub below carries
+// sdk_version: "core_current" + system_modules: "none". A plain java_library stub
+// inherits the bootclasspath (stable.core.platform.api.stubs), which created
+// a dependency cycle: stub-annotations -> stable.core.platform.api.stubs ->
+// ... -> art.module.intra.core.api.stubs.from-source -> stub-annotations.
+// With sdk_version/system_modules "none" the stub has no standard libs and
+// no bootclasspath edge, so it cannot cycle. Stubs have no srcs, so this
+// changes nothing about their (empty) output.
+java_library {
+    name: "apache-commons-math3",
+    sdk_version: "core_current",
+    system_modules: "none",
+    host_supported: true,
+}
+java_library {
+    name: "jsr305",
+    sdk_version: "core_current",
+    system_modules: "none",
+    host_supported: true,
+}
+java_library {
+    name: "ow2-asm",
+    sdk_version: "core_current",
+    system_modules: "none",
+    host_supported: true,
+}
+java_library {
+    name: "ow2-asm-analysis",
+    sdk_version: "core_current",
+    system_modules: "none",
+    host_supported: true,
+}
+java_library {
+    name: "ow2-asm-commons",
+    sdk_version: "core_current",
+    system_modules: "none",
+    host_supported: true,
+}
+java_library {
+    name: "ow2-asm-tree",
+    sdk_version: "core_current",
+    system_modules: "none",
+    host_supported: true,
+}
+java_library {
+    name: "kotlin-test",
+    sdk_version: "core_current",
+    system_modules: "none",
+    host_supported: true,
+}
+java_library {
+    name: "kotlin-stdlib",
+    sdk_version: "core_current",
+    system_modules: "none",
+    host_supported: true,
+}
+java_library {
+    name: "kotlin-stdlib-jdk7",
+    sdk_version: "core_current",
+    system_modules: "none",
+    host_supported: true,
+}
+java_library {
+    name: "kotlin-stdlib-jdk8",
+    sdk_version: "core_current",
+    system_modules: "none",
+    host_supported: true,
+}
+java_library {
+    name: "kotlin-annotations",
+    sdk_version: "core_current",
+    system_modules: "none",
+    host_supported: true,
+}
+
+// Error Prone annotations (java_import in external/error_prone) and the
+// Error Prone javac plugin, referenced by ahat (art/tools/ahat) via
+// static_libs and errorprone.enabled. ahat is a host heap-analysis tool,
+// never built for recovery. Empty stubs satisfy bootstrap; do not add
+// external/error_prone for a tool the recovery build never compiles.
+java_library {
+    name: "error_prone_annotations",
+    sdk_version: "core_current",
+    system_modules: "none",
+    host_supported: true,
+}
+java_plugin {
+    name: "error_prone_plugin",
+    processor_class: "com.google.errorprone.ErrorProneJavacPlugin",
+}
+
+// apache-bcel (Byte Code Engineering Library, external/apache-bcel) is
+// used only by libjavac in tools/platform-compat, a build tool for the
+// compat annotation processors. The recovery build does not run those
+// processors on any compiled Java. An empty stub satisfies bootstrap.
+java_library {
+    name: "apache-bcel",
+    sdk_version: "core_current",
+    system_modules: "none",
+    host_supported: true,
+}
+
+// jazzer is the JVM coverage-guided fuzzing agent (external/jazzer), used
+// as a static_lib by java_fuzz modules (e.g. json-reader-fuzzer in cts).
+// Those fuzz targets are never built for recovery. An empty stub satisfies
+// bootstrap; do not add external/jazzer for test fuzzers.
+java_library {
+    name: "jazzer",
+    sdk_version: "core_current",
+    system_modules: "none",
+    host_supported: true,
+}
+
+// jcommander, kotlinpoet, metalava-signature-reader are Java libraries
+// used only by cts test tools (VarianceMain, bedstead-testapis-parser).
+// None are in the boot/vendor_boot closure. Empty stubs satisfy bootstrap;
+// the real libraries live in external/jcommander, external/kotlinpoet, and
+// tools/metalava — do not add those repos for cts test tools.
+java_library {
+    name: "kotlinpoet",
+    sdk_version: "core_current",
+    system_modules: "none",
+    host_supported: true,
+}
+java_library {
+    name: "metalava-signature-reader",
+    sdk_version: "core_current",
+    system_modules: "none",
+    host_supported: true,
+}
+
+// Bluetooth 1.1 simulator HAL binaries, used only as data_bins by the
+// sts-rootcanal-sidebins test (RootCanal Bluetooth emulator, platform_testing).
+// The real modules live in hardware/interfaces/bluetooth. Empty cc_binary
+// stubs satisfy bootstrap; the emulator is never built for recovery.
+// no_libcrt/stl:none keep these empty stubs off the clang runtime libraries
+// (libclang_rt.builtins, libc++) that our minimal clang overlay omits.
+cc_binary {
+    name: "android.hardware.bluetooth@1.1-service.sim",
+    stl: "none",
+    no_libcrt: true,
+}
+cc_binary {
+    name: "android.hardware.bluetooth@1.1-impl-sim",
+    stl: "none",
+    no_libcrt: true,
+}
+
+// doclava (API doc generator) and jsilver (templating lib), used only by
+// the apicheck host tool (build/make/tools/apicheck) for API checking.
+// The recovery build does not run apicheck. Empty stubs satisfy bootstrap;
+// the real modules live in external/doclava and external/jsilver.
+java_library {
+    name: "doclava",
+    sdk_version: "core_current",
+    system_modules: "none",
+    host_supported: true,
+}
+java_library {
+    name: "jsilver",
+    sdk_version: "core_current",
+    system_modules: "none",
+    host_supported: true,
+}
+
+// kotlin-reflect is the Kotlin reflection library, used by kosmos
+// (SystemUI's Kotlin DI framework). SystemUI is not built for recovery.
+// An empty stub satisfies bootstrap, consistent with the other
+// kotlin-* stubs above.
+java_library {
+    name: "kotlin-reflect",
+    sdk_version: "core_current",
+    system_modules: "none",
+    host_supported: true,
+}
+
+// jna-prebuilt is the Java Native Access prebuilt library
+// (external/jna), used only by aoa-helper (a TradeFederation helper for
+// Android Open Accessory). TradeFederation helpers are not built for
+// recovery. An empty stub satisfies bootstrap.
+java_library {
+    name: "jna-prebuilt",
+    sdk_version: "core_current",
+    system_modules: "none",
+    host_supported: true,
+}
+
+// ow2-asm-util is the ASM util component (external/ow2-asm), used only by
+// non-cts-json-generator (a libcore tool). stub-annotations provides the
+// @SystemApi/@TestApi annotations for stub generation, used by the ART
+// module intra-core API stubs. Neither is compiled for recovery.
+// Empty stubs satisfy bootstrap.
+java_library {
+    name: "ow2-asm-util",
+    sdk_version: "core_current",
+    system_modules: "none",
+    host_supported: true,
+}
+java_library {
+    name: "stub-annotations",
+    // NOTE: sdk_version must stay "none" (not core_current). This module is
+    // a dependency of the core API stubs chain (core.current.stubs,
+    // art.module.*.stubs). Setting it to core_current pulls the empty stub
+    // into that chain and creates a dependency cycle
+    // (art-module-intra-core-api-stubs-system-modules-lib -> ... ->
+    // stub-annotations -> core.current.stubs -> ...). The "none" value does
+    // not trigger the junit/hamcrest API-mismatch error because the core
+    // stubs modules do not enforce that check on this annotations library.
+    sdk_version: "none",
+    system_modules: "none",
+    host_supported: true,
+}
+
+// cmake and ctest are the CMake/CTest prebuilt binaries
+// (prebuilts/cmake), used only as data_bins by binder_sdk_test (a
+// frameworks/native test). The recovery build does not run that test.
+// Empty cc_binary stubs satisfy bootstrap. host_supported is required
+// because binder_sdk_test is a sh_test_host (needs the host variant).
+cc_binary {
+    name: "cmake",
+    host_supported: true,
+    stl: "none",
+    no_libcrt: true,
+}
+cc_binary {
+    name: "ctest",
+    host_supported: true,
+    stl: "none",
+    no_libcrt: true,
+}
+
+// javapoet is Square's Java code-generation library (external/javapoet),
+// used by annotation processors (systemfeatures-gen-lib, view-inspector
+// processor) in frameworks/base/tools. Those processors are not run for
+// the recovery build. An empty stub satisfies bootstrap.
+java_library {
+    name: "javapoet",
+    sdk_version: "core_current",
+    system_modules: "none",
+    host_supported: true,
+}
+
+// javaparser (codegen_cli) and the Kotlin compiler/build-tool libraries
+// (kotlin-incremental-common in build/soong) are host build tools. The
+// recovery build compiles no Java/Kotlin from source and never runs
+// codegen or kotlinc. Empty stubs satisfy bootstrap; the real libraries
+// live in external/javaparser and the Kotlin prebuilts.
+java_library {
+    name: "javaparser",
+    sdk_version: "core_current",
+    system_modules: "none",
+    host_supported: true,
+}
+java_library {
+    name: "kotlin-build-tools-api",
+    sdk_version: "core_current",
+    system_modules: "none",
+    host_supported: true,
+}
+java_library {
+    name: "kotlin-build-tools-impl",
+    sdk_version: "core_current",
+    system_modules: "none",
+    host_supported: true,
+}
+java_library {
+    name: "kotlin-compiler-embeddable",
+    sdk_version: "core_current",
+    system_modules: "none",
+    host_supported: true,
+}
+java_library {
+    name: "kotlin-compiler-runner",
+    sdk_version: "core_current",
+    system_modules: "none",
+    host_supported: true,
+}
+java_library {
+    name: "kotlin-daemon-client",
+    sdk_version: "core_current",
+    system_modules: "none",
+    host_supported: true,
+}
+java_library {
+    name: "kotlinx_coroutines",
+    sdk_version: "core_current",
+    system_modules: "none",
+    host_supported: true,
+}
+java_library {
+    name: "kotlinc-trove4j",
+    sdk_version: "core_current",
+    system_modules: "none",
+    host_supported: true,
+}
+
+// KSP (Kotlin Symbol Processing) libraries, used by kotlin-ksp-client-lib
+// in build/soong's kotlinc_incremental tooling. Same as the Kotlin
+// compiler libs above: the recovery build compiles no Kotlin, so these
+// are never used. Empty stubs satisfy bootstrap.
+java_library {
+    name: "ksp-aa-embeddable",
+    sdk_version: "core_current",
+    system_modules: "none",
+    host_supported: true,
+}
+java_library {
+    name: "ksp-common-deps",
+    sdk_version: "core_current",
+    system_modules: "none",
+    host_supported: true,
+}
+java_library {
+    name: "kotlin_symbol_processing_api",
+    sdk_version: "core_current",
+    system_modules: "none",
+    host_supported: true,
+}
+
+// framework-nfc.impl is the implementation library of the NFC framework
+// (framework-nfc java_sdk_library). The NFC framework dir
+// (frameworks/base/nfc) is absent from this tree, and its only consumer
+// here is com.android.nfc_extras, a deprecated legacy module (see the
+// TODO in frameworks/base/nfc-extras/Android.bp). NFC is not built for
+// recovery. An empty stub satisfies bootstrap.
+java_library {
+    name: "framework-nfc.impl",
+    sdk_version: "core_current",
+    system_modules: "none",
+    host_supported: true,
+}
+
+// okio-lib is Square's Okio I/O library (external/okio), a Kotlin
+// library used by OkHttp (art-bootclasspath-fragment). The ART
+// bootclasspath is not compiled into boot/vendor_boot (it lives in the
+// system image / APEX), so OkHttp/Okio are parsed but never built here.
+// An empty stub satisfies bootstrap; do not add external/okio (a Kotlin
+// lib that would need a working kotlinc) for a library that is never
+// compiled in this build.
+java_library {
+    name: "okio-lib",
+    sdk_version: "core_current",
+    system_modules: "none",
+    host_supported: true,
+}
+
+// hamcrest is the Hamcrest matcher library (external/hamcrest), used by
+// JUnit (external/junit, added for platform_testing). JUnit/Hamcrest are
+// test frameworks, never compiled for recovery. An empty stub satisfies
+// bootstrap.
+java_library {
+    name: "hamcrest",
+    sdk_version: "core_current",
+    system_modules: "none",
+    host_supported: true,
+}
+
+// truth (Google Truth assertions), d8 (D8 dexer lib), android-smali,
+// mockito-host, objenesis-host are test libraries used by Car API tools,
+// CTS Dalvik test utils, and TradeFederation tests. All are test-only,
+// never compiled for recovery. Empty stubs satisfy bootstrap.
+java_library {
+    name: "truth",
+    sdk_version: "core_current",
+    system_modules: "none",
+    host_supported: true,
+}
+java_library {
+    name: "d8",
+    sdk_version: "core_current",
+    system_modules: "none",
+    host_supported: true,
+}
+java_library {
+    name: "android-smali",
+    sdk_version: "core_current",
+    system_modules: "none",
+    host_supported: true,
+}
+java_library {
+    name: "mockito-host",
+    sdk_version: "core_current",
+    system_modules: "none",
+    host_supported: true,
+}
+java_library {
+    name: "objenesis-host",
+    sdk_version: "core_current",
+    system_modules: "none",
+    host_supported: true,
+}
+
+// robolectric-host-android_all is the host android-all library for
+// Robolectric (prebuilts/misc/common/robolectric). Robolectric is a unit
+// test framework, never run for recovery. An empty stub satisfies
+// bootstrap.
+java_library {
+    name: "robolectric-host-android_all",
+    sdk_version: "core_current",
+    system_modules: "none",
+    host_supported: true,
+}
+
+// compile-testing-prebuilt (annotation-processor testing) and mockito
+// (device variant; mockito-host was stubbed earlier) are test libraries
+// used by frameworks/base tools tests. Test-only, never compiled for
+// recovery. Empty stubs satisfy bootstrap.
+java_library {
+    name: "compile-testing-prebuilt",
+    sdk_version: "core_current",
+    system_modules: "none",
+    host_supported: true,
+}
+java_library {
+    name: "mockito",
+    sdk_version: "core_current",
+    system_modules: "none",
+    host_supported: true,
+}
+
+// TestParameterInjector is Google's JUnit test parameter injection
+// library, used by a stats log codegen host test. Test-only, never
+// compiled for recovery. An empty stub satisfies bootstrap.
+java_library {
+    name: "TestParameterInjector",
+    sdk_version: "core_current",
+    system_modules: "none",
+    host_supported: true,
+}
+
+// objenesis is the Objenesis library (device variant; objenesis-host was
+// stubbed earlier), used by platform-compat tests. Test-only, never
+// compiled for recovery. An empty stub satisfies bootstrap.
+java_library {
+    name: "objenesis",
+    sdk_version: "core_current",
+    system_modules: "none",
+    host_supported: true,
+}
+
+// hamcrest-library is the full Hamcrest library (external/hamcrest),
+// distinct from the hamcrest core stub above. Used by a frameworks/base
+// code-injection tool test. Test-only, never compiled for recovery.
+// An empty stub satisfies bootstrap.
+java_library {
+    name: "hamcrest-library",
+    sdk_version: "core_current",
+    system_modules: "none",
+    host_supported: true,
+}
+
+// gson is Google's Gson JSON library (external/gson), used by the
+// dependency-mapper host tool in build/make. That tool is not run for
+// the recovery build. An empty stub satisfies bootstrap.
+java_library {
+    name: "gson",
+    sdk_version: "core_current",
+    system_modules: "none",
+    host_supported: true,
+}
+
+// truth-liteproto-extension / truth-proto-extension (Truth protobuf
+// extensions), javax_annotation-api_1.3.2, grpc-java-okhttp-client-lite,
+// opencensus-java-api, opencensus-java-contrib-grpc-metrics are test
+// libraries used by build/make tests and the audio test harness gRPC
+// lib. All test-only, never compiled for recovery. Empty stubs satisfy
+// bootstrap.
+java_library {
+    name: "truth-liteproto-extension",
+    sdk_version: "core_current",
+    system_modules: "none",
+    host_supported: true,
+}
+java_library {
+    name: "truth-proto-extension",
+    sdk_version: "core_current",
+    system_modules: "none",
+    host_supported: true,
+}
+java_library {
+    name: "javax_annotation-api_1.3.2",
+    sdk_version: "core_current",
+    system_modules: "none",
+    host_supported: true,
+}
+java_library {
+    name: "grpc-java-okhttp-client-lite",
+    sdk_version: "core_current",
+    system_modules: "none",
+    host_supported: true,
+}
+java_library {
+    name: "opencensus-java-api",
+    sdk_version: "core_current",
+    system_modules: "none",
+    host_supported: true,
+}
+java_library {
+    name: "opencensus-java-contrib-grpc-metrics",
+    sdk_version: "core_current",
+    system_modules: "none",
+    host_supported: true,
+}
+
+// grpc-java-core-inprocess, grpc-java-testing, junit-params are more
+// test libraries for the audio test harness gRPC tests. Test-only,
+// never compiled for recovery. Empty stubs satisfy bootstrap.
+java_library {
+    name: "grpc-java-core-inprocess",
+    sdk_version: "core_current",
+    system_modules: "none",
+    host_supported: true,
+}
+java_library {
+    name: "grpc-java-testing",
+    sdk_version: "core_current",
+    system_modules: "none",
+    host_supported: true,
+}
+java_library {
+    name: "junit-params",
+    sdk_version: "core_current",
+    system_modules: "none",
+    host_supported: true,
+}
+
+// libproc_macro2, libquote, libsyn are Rust crates (proc-macro2, quote,
+// syn) used by librdroidtest_macro, a Rust proc-macro for the rdroidtest
+// framework in platform_testing. The Rust test framework is never built
+// for recovery. Empty rust_library stubs satisfy bootstrap.
+rust_library {
+    name: "libproc_macro2",
+    crate_name: "proc_macro2",
+    srcs: ["stub_lib.rs"],
+    edition: "2021",
+}
+rust_library {
+    name: "libquote",
+    crate_name: "quote",
+    srcs: ["stub_lib.rs"],
+    edition: "2021",
+}
+rust_library {
+    name: "libsyn",
+    crate_name: "syn",
+    srcs: ["stub_lib.rs"],
+    edition: "2021",
+}
+
+// Team ownership metadata: hardware/interfaces/automotive/vehicle/*.bp set
+// default_team to trendy_team_aaos_vac_triage, but the team module is defined
+// in packages/services/Car/teams/Android.bp, which is outside the Soong
+// namespaces loaded for this recovery build, so Soong reports it undefined.
+// A team module is pure ownership metadata (no code); stub it here with the
+// same trendy_team_id from upstream. All 9 AAOS triage teams are stubbed:
+// they are the only teams defined solely in Car/teams (verified absent from
+// build/make/teams, which holds the other 641 teams).
+team {
+    name: "trendy_team_aaos_vac_triage",
+    trendy_team_id: "4860994675638272",
+}
+team {
+    name: "trendy_team_aaos_audio_triage",
+    trendy_team_id: "5975525923586048",
+}
+team {
+    name: "trendy_team_aaos_carframework_triage",
+    trendy_team_id: "6733512354398208",
+}
+team {
+    name: "trendy_team_aaos_power_triage",
+    trendy_team_id: "5074705254285312",
+}
+team {
+    name: "trendy_team_aaos_performance_triage",
+    trendy_team_id: "5437379674734592",
+}
+team {
+    name: "trendy_team_aaos_storage_triage",
+    trendy_team_id: "6212485040668672",
+}
+team {
+    name: "trendy_team_aaos_window_triage",
+    trendy_team_id: "6079196098560000",
+}
+team {
+    name: "trendy_team_aaos_user_triage",
+    trendy_team_id: "5348353591836672",
+}
+team {
+    name: "trendy_team_aaos_input_triage",
+    trendy_team_id: "4635898947403776",
+}
+
+// Additional team modules: a full-tree scan found 8 more default_team values
+// that are referenced but defined nowhere Soong loads (not in
+// build/make/teams, which holds 641 teams). Stub them all at once so the
+// build does not fail on them one at a time. No trendy_team_id is available
+// for these (they are not in Car/teams); the ID is optional in Soong.
+team {
+    name: "android_network_security",
+    trendy_team_id: "0",
+}
+team {
+    name: "trendy_team_activity_embedding",
+    trendy_team_id: "0",
+}
+team {
+    name: "trendy_team_desktop_display",
+    trendy_team_id: "0",
+}
+team {
+    name: "trendy_team_desktop_security",
+    trendy_team_id: "0",
+}
+team {
+    name: "trendy_team_media_projection",
+    trendy_team_id: "0",
+}
+team {
+    name: "trendy_team_multi_device_identity",
+    trendy_team_id: "0",
+}
+team {
+    name: "trendy_team_webapps_cros_android",
+    trendy_team_id: "0",
+}
+team {
+    name: "trendy_team_wm_jetpack",
+    trendy_team_id: "0",
+}
+
+// Preemptive stubs for modules from the 19 removed repos that frameworks/base
+// or frameworks/av still reference during bootstrap. These repos were removed
+// from the manifest (2026-11-30) because recovery does not build them, but
+// their modules are still named by files Soong parses:
+// - unsupportedappusage (tools/platform-compat): referenced by
+//   frameworks/base/location and test modules.
+// - service-media-s / updatable-media (packages/modules/Media): referenced by
+//   frameworks/av media apex fragments. service-media-s is a java_sdk_library
+//   upstream; a plain java_library stub satisfies the bootstrap reference.
+java_library {
+    name: "unsupportedappusage",
+    sdk_version: "core_current",
+    system_modules: "none",
+    host_supported: true,
+}
+java_sdk_library {
+    name: "service-media-s",
+    // No released API tracked in this minimal tree.
+    unsafe_ignore_missing_latest_api: true,
+    srcs: ["StubServiceMedia.java"],
+    permitted_packages: ["com.android.server.media"],
+    sdk_version: "core_current",
+    min_sdk_version: "29",
+    apex_available: [
+        "com.android.media",
+        "test_com.android.media",
+        "//apex_available:platform",
+        "//apex_available:anyapex",
+    ],
+}
+java_library {
+    name: "updatable-media",
+    srcs: ["Stub.java"],
+    sdk_version: "core_current",
+    system_modules: "none",
+    host_supported: true,
+    apex_available: [
+        "com.android.media",
+        "test_com.android.media",
+        "//apex_available:platform",
+        "//apex_available:anyapex",
+    ],
+}
+
+// Modules from repos removed from the 75-project manifest, still named by
+// Android.bp files Soong parses. Upstream types: cc_defaults / rust_defaults.
+cc_defaults {
+    name: "avf_build_flags_cc",
+}
+cc_defaults {
+    name: "neuralnetworks_utils_defaults",
+}
+rust_defaults {
+    name: "rdroidtest.defaults",
+}
+
+// Every unresolved `defaults:` entry in the 75-project tree, batched by
+// upstream module type. Defaults are resolved eagerly by Soong, unlike the
+// ordinary missing deps that ALLOW_MISSING_DEPENDENCIES turns into placeholders.
+java_defaults {
+    name: "MotionTestDefaults",
+}
+java_defaults {
+    name: "cts_defaults",
+}
+java_defaults {
+    name: "cts_support_defaults",
+}
+java_defaults {
+    name: "framework-connectivity-test-defaults",
+}
+java_defaults {
+    name: "framework-wifi-test-defaults",
+}
+cc_defaults {
+    name: "vhalclient_defaults",
+}
+cc_defaults {
+    name: "powerpolicyclient_defaults",
+}
+cc_defaults {
+    name: "android-automotive-large-parcelable-defaults",
+}
+rust_defaults {
+    name: "avf_build_flags_rust",
+}
+
+
+// Every module referenced by the synced tree but defined only in the 19
+// removed repos. Stubbed by upstream module type so Soong bootstrap never
+// fails on them one at a time.
+java_library {
+    name: "ActivityContext",
+    sdk_version: "core_current",
+    system_modules: "none",
+    host_supported: true,
+}
+java_library {
+    name: "AvfBuildFlags",
+    sdk_version: "core_current",
+    system_modules: "none",
+    host_supported: true,
+}
+java_library {
+    name: "CtsAccessibilityCommon",
+    sdk_version: "core_current",
+    system_modules: "none",
+    host_supported: true,
+}
+java_library {
+    name: "CtsSurfaceValidatorLib",
+    sdk_version: "core_current",
+    system_modules: "none",
+    host_supported: true,
+}
+java_library {
+    name: "CtsVirtualDeviceCommonLib",
+    sdk_version: "core_current",
+    system_modules: "none",
+    host_supported: true,
+}
+java_library {
+    name: "PlatformMotionTesting",
+    sdk_version: "core_current",
+    system_modules: "none",
+    host_supported: true,
+}
+java_library {
+    name: "PlatformMotionTestingCompose",
+    sdk_version: "core_current",
+    system_modules: "none",
+    host_supported: true,
+}
+java_library {
+    name: "PlatformMotionTestingComposeValues",
+    sdk_version: "core_current",
+    system_modules: "none",
+    host_supported: true,
+}
+java_library {
+    name: "ScreenshotComposeUtilsLib",
+    sdk_version: "core_current",
+    system_modules: "none",
+    host_supported: true,
+}
+cc_library {
+    name: "android-automotive-large-parcelable-lib",
+    stl: "none",
+    no_libcrt: true,
+    system_shared_libs: [],
+    host_supported: true,
+}
+java_library {
+    name: "app-compat-annotations",
+    sdk_version: "core_current",
+    system_modules: "none",
+    host_supported: true,
+}
+java_library {
+    name: "app-helpers-core",
+    sdk_version: "core_current",
+    system_modules: "none",
+    host_supported: true,
+}
+java_library {
+    name: "bedstead",
+    sdk_version: "core_current",
+    system_modules: "none",
+    host_supported: true,
+}
+java_library {
+    name: "bedstead-enterprise",
+    sdk_version: "core_current",
+    system_modules: "none",
+    host_supported: true,
+}
+cc_library_headers {
+    name: "bpf_headers",
+    host_supported: true,
+    vendor_available: true,
+    product_available: true,
+    recovery_available: true,
+    native_bridge_supported: true,
+    // libhealthloop includes <BpfSyscallWrappers.h> and
+    // <bpf/WaitForProgsLoaded.h>; the real Connectivity tree is intentionally
+    // not synced, so provide minimal local headers instead.
+    export_include_dirs: ["bpf_stub/include"],
+    apex_available: [
+        "//apex_available:platform",
+        "//apex_available:anyapex",
+    ],
+}
+java_library {
+    name: "collector-device-lib",
+    sdk_version: "core_current",
+    system_modules: "none",
+    host_supported: true,
+}
+java_library {
+    name: "collector-device-lib-platform",
+    sdk_version: "core_current",
+    system_modules: "none",
+    host_supported: true,
+}
+java_library {
+    name: "commands-helper",
+    sdk_version: "core_current",
+    system_modules: "none",
+    host_supported: true,
+}
+java_library {
+    name: "compat-classpaths-testing",
+    sdk_version: "core_current",
+    system_modules: "none",
+    host_supported: true,
+}
+java_library {
+    name: "compatibility-device-util-axt",
+    sdk_version: "core_current",
+    system_modules: "none",
+    host_supported: true,
+}
+java_library {
+    name: "compatibility-device-util-axt-minus-dexmaker",
+    sdk_version: "core_current",
+    system_modules: "none",
+    host_supported: true,
+}
+java_library {
+    name: "compatibility-device-util-axt-ravenwood",
+    sdk_version: "core_current",
+    system_modules: "none",
+    host_supported: true,
+}
+java_library {
+    name: "compatibility-host-util-axt",
+    sdk_version: "core_current",
+    system_modules: "none",
+    host_supported: true,
+}
+java_library {
+    name: "cts-companion-common",
+    sdk_version: "core_current",
+    system_modules: "none",
+    host_supported: true,
+}
+java_library {
+    name: "cts-companion-uicommon",
+    sdk_version: "core_current",
+    system_modules: "none",
+    host_supported: true,
+}
+java_library {
+    name: "cts-core-test-runner-axt",
+    sdk_version: "core_current",
+    system_modules: "none",
+    host_supported: true,
+}
+java_library {
+    name: "cts-host-utils",
+    sdk_version: "core_current",
+    system_modules: "none",
+    host_supported: true,
+}
+java_library {
+    name: "cts-input-lib",
+    sdk_version: "core_current",
+    system_modules: "none",
+    host_supported: true,
+}
+java_library {
+    name: "cts-install-lib",
+    sdk_version: "core_current",
+    system_modules: "none",
+    host_supported: true,
+}
+java_library {
+    name: "cts-install-lib-host",
+    sdk_version: "core_current",
+    system_modules: "none",
+    host_supported: true,
+}
+java_library {
+    name: "cts-install-lib-java",
+    sdk_version: "core_current",
+    system_modules: "none",
+    host_supported: true,
+}
+java_library {
+    name: "cts-mediaprojection-common",
+    sdk_version: "core_current",
+    system_modules: "none",
+    host_supported: true,
+}
+java_library {
+    name: "cts-net-utils",
+    sdk_version: "core_current",
+    system_modules: "none",
+    host_supported: true,
+}
+java_library {
+    name: "cts-rollback-lib",
+    sdk_version: "core_current",
+    system_modules: "none",
+    host_supported: true,
+}
+java_library {
+    name: "cts-shim-host-lib",
+    sdk_version: "core_current",
+    system_modules: "none",
+    host_supported: true,
+}
+java_library {
+    name: "cts-statsd-atom-host-test-utils",
+    sdk_version: "core_current",
+    system_modules: "none",
+    host_supported: true,
+}
+java_binary_host {
+    name: "cts-tradefed",
+}
+java_library {
+    name: "cts-wm-util",
+    sdk_version: "core_current",
+    system_modules: "none",
+    host_supported: true,
+}
+java_library {
+    name: "ctstestrunner-axt",
+    sdk_version: "core_current",
+    system_modules: "none",
+    host_supported: true,
+}
+java_library {
+    name: "desktop-test-lib",
+    sdk_version: "core_current",
+    system_modules: "none",
+    host_supported: true,
+}
+java_library {
+    name: "device-time-shell-utils",
+    sdk_version: "core_current",
+    system_modules: "none",
+    host_supported: true,
+}
+cc_library {
+    name: "dnsproxyd_protocol_headers",
+    stl: "none",
+    no_libcrt: true,
+    system_shared_libs: [],
+    host_supported: true,
+}
+java_library {
+    name: "flag-junit",
+    sdk_version: "core_current",
+    system_modules: "none",
+    host_supported: true,
+}
+java_library {
+    name: "flag-junit-base",
+    sdk_version: "core_current",
+    system_modules: "none",
+    host_supported: true,
+}
+java_library {
+    name: "flag-junit-host",
+    sdk_version: "core_current",
+    system_modules: "none",
+    host_supported: true,
+}
+java_library {
+    name: "flickerlib",
+    sdk_version: "core_current",
+    system_modules: "none",
+    host_supported: true,
+}
+java_library {
+    name: "flickerlib-apphelpers",
+    sdk_version: "core_current",
+    system_modules: "none",
+    host_supported: true,
+}
+java_library {
+    name: "flickerlib-helpers",
+    sdk_version: "core_current",
+    system_modules: "none",
+    host_supported: true,
+}
+java_library {
+    name: "flickerlib-parsers",
+    sdk_version: "core_current",
+    system_modules: "none",
+    host_supported: true,
+}
+java_library {
+    name: "json",
+    sdk_version: "core_current",
+    system_modules: "none",
+    host_supported: true,
+}
+java_library {
+    name: "jsonlib",
+    sdk_version: "core_current",
+    system_modules: "none",
+    host_supported: true,
+}
+java_library {
+    name: "launcher-helper-lib",
+    sdk_version: "core_current",
+    system_modules: "none",
+    host_supported: true,
+}
+cc_library {
+    name: "lib_microdroid_metadata_proto",
+    stl: "none",
+    no_libcrt: true,
+    system_shared_libs: [],
+    host_supported: true,
+}
+cc_library {
+    name: "libavf_cc_flags",
+    stl: "none",
+    no_libcrt: true,
+    system_shared_libs: [],
+    host_supported: true,
+    recovery_available: true,
+    ramdisk_available: true,
+    vendor_ramdisk_available: true,
+    export_include_dirs: ["avf_stub/include"],
+}
+rust_library {
+    name: "libcbor_util",
+    crate_name: "cbor_util",
+    srcs: ["stub_lib.rs"],
+    edition: "2021",
+}
+cc_library {
+    name: "libcom.android.tethering.connectivity_native",
+    stl: "none",
+    no_libcrt: true,
+    system_shared_libs: [],
+    host_supported: true,
+}
+rust_library {
+    name: "libdiced_open_dice",
+    crate_name: "diced_open_dice",
+    srcs: ["stub_lib.rs"],
+    edition: "2021",
+}
+cc_library {
+    name: "libflagtest",
+    stl: "none",
+    no_libcrt: true,
+    system_shared_libs: [],
+    host_supported: true,
+}
+cc_library {
+    name: "libip_checksum",
+    stl: "none",
+    no_libcrt: true,
+    system_shared_libs: [],
+    host_supported: true,
+}
+rust_library {
+    name: "libmicrodroid_payload_config",
+    crate_name: "microdroid_payload_config",
+    srcs: ["stub_lib.rs"],
+    edition: "2021",
+}
+cc_library {
+    name: "libnativetesthelper_jni",
+    stl: "none",
+    no_libcrt: true,
+    system_shared_libs: [],
+    host_supported: true,
+}
+cc_library {
+    name: "libnetd_client",
+    stl: "none",
+    no_libcrt: true,
+    system_shared_libs: [],
+    host_supported: true,
+}
+cc_library {
+    name: "libnetd_client_headers",
+    stl: "none",
+    no_libcrt: true,
+    system_shared_libs: [],
+    host_supported: true,
+}
+cc_library {
+    name: "libnetd_test_tun_interface",
+    stl: "none",
+    no_libcrt: true,
+    system_shared_libs: [],
+    host_supported: true,
+}
+cc_library {
+    name: "libnetdutils",
+    stl: "none",
+    no_libcrt: true,
+    system_shared_libs: [],
+    host_supported: true,
+}
+cc_library {
+    name: "libneuralnetworks_common",
+    stl: "none",
+    no_libcrt: true,
+    system_shared_libs: [],
+    host_supported: true,
+}
+cc_library {
+    name: "libneuralnetworks_generated_test_harness",
+    stl: "none",
+    no_libcrt: true,
+    system_shared_libs: [],
+    host_supported: true,
+}
+cc_library {
+    name: "libneuralnetworks_headers",
+    stl: "none",
+    no_libcrt: true,
+    system_shared_libs: [],
+    host_supported: true,
+}
+cc_library {
+    name: "libvhalclient",
+    stl: "none",
+    no_libcrt: true,
+    system_shared_libs: [],
+    host_supported: true,
+}
+rust_library {
+    name: "libvm_payload_rs",
+    crate_name: "vm_payload_rs",
+    srcs: ["stub_lib.rs"],
+    edition: "2021",
+}
+rust_library {
+    name: "libvmclient",
+    crate_name: "vmclient",
+    srcs: ["stub_lib.rs"],
+    edition: "2021",
+}
+java_library {
+    name: "metrics-helper-lib",
+    sdk_version: "core_current",
+    system_modules: "none",
+    host_supported: true,
+}
+java_library {
+    name: "nativetesthelper",
+    sdk_version: "core_current",
+    system_modules: "none",
+    host_supported: true,
+}
+java_library {
+    name: "net-tests-utils",
+    sdk_version: "core_current",
+    system_modules: "none",
+    host_supported: true,
+}
+java_library {
+    name: "net-utils-services-common",
+    sdk_version: "core_current",
+    system_modules: "none",
+    host_supported: true,
+}
+java_library {
+    name: "netd-client",
+    sdk_version: "core_current",
+    system_modules: "none",
+    host_supported: true,
+}
+java_library {
+    name: "networkstack-client",
+    sdk_version: "core_current",
+    system_modules: "none",
+    host_supported: true,
+}
+cc_library {
+    name: "neuralnetworks_canonical_sample_driver",
+    stl: "none",
+    no_libcrt: true,
+    system_shared_libs: [],
+    host_supported: true,
+}
+cc_library {
+    name: "neuralnetworks_generated_AIDL_V2_example",
+    stl: "none",
+    no_libcrt: true,
+    system_shared_libs: [],
+    host_supported: true,
+}
+cc_library {
+    name: "neuralnetworks_generated_AIDL_V3_example",
+    stl: "none",
+    no_libcrt: true,
+    system_shared_libs: [],
+    host_supported: true,
+}
+cc_library {
+    name: "neuralnetworks_generated_V1_0_example",
+    stl: "none",
+    no_libcrt: true,
+    system_shared_libs: [],
+    host_supported: true,
+}
+cc_library {
+    name: "neuralnetworks_generated_V1_1_example",
+    stl: "none",
+    no_libcrt: true,
+    system_shared_libs: [],
+    host_supported: true,
+}
+cc_library {
+    name: "neuralnetworks_generated_V1_2_example",
+    stl: "none",
+    no_libcrt: true,
+    system_shared_libs: [],
+    host_supported: true,
+}
+cc_library {
+    name: "neuralnetworks_generated_V1_3_example",
+    stl: "none",
+    no_libcrt: true,
+    system_shared_libs: [],
+    host_supported: true,
+}
+cc_library {
+    name: "neuralnetworks_types",
+    stl: "none",
+    no_libcrt: true,
+    system_shared_libs: [],
+    host_supported: true,
+}
+java_library {
+    name: "perfetto-helper",
+    sdk_version: "core_current",
+    system_modules: "none",
+    host_supported: true,
+}
+java_library {
+    name: "platform-parametric-runner-lib",
+    sdk_version: "core_current",
+    system_modules: "none",
+    host_supported: true,
+}
+java_library {
+    name: "platform-parametric-runner-lib-no-robo",
+    sdk_version: "core_current",
+    system_modules: "none",
+    host_supported: true,
+}
+java_library {
+    name: "platform-screenshot-diff-core",
+    sdk_version: "core_current",
+    system_modules: "none",
+    host_supported: true,
+}
+java_library {
+    name: "platform-test-annotations",
+    sdk_version: "core_current",
+    system_modules: "none",
+    host_supported: true,
+}
+java_library {
+    name: "platform-test-annotations-host",
+    sdk_version: "core_current",
+    system_modules: "none",
+    host_supported: true,
+}
+java_library {
+    name: "platform-test-rules",
+    sdk_version: "core_current",
+    system_modules: "none",
+    host_supported: true,
+}
+java_library {
+    name: "print-test-util-lib",
+    sdk_version: "core_current",
+    system_modules: "none",
+    host_supported: true,
+}
+java_library {
+    name: "service-connectivity-tiramisu-pre-jarjar",
+    sdk_version: "core_current",
+    system_modules: "none",
+    host_supported: true,
+}
+java_library {
+    name: "systemui-helper",
+    sdk_version: "core_current",
+    system_modules: "none",
+    host_supported: true,
+}
+java_library {
+    name: "systemui-tapl",
+    sdk_version: "core_current",
+    system_modules: "none",
+    host_supported: true,
+}
+java_library {
+    name: "sysui-helper",
+    sdk_version: "core_current",
+    system_modules: "none",
+    host_supported: true,
+}
+java_library {
+    name: "tradefed",
+    sdk_version: "core_current",
+    system_modules: "none",
+    host_supported: true,
+}
+java_library {
+    name: "ui-trace-collector",
+    sdk_version: "core_current",
+    system_modules: "none",
+    host_supported: true,
+}
+java_library {
+    name: "uiautomator-helpers",
+    sdk_version: "core_current",
+    system_modules: "none",
+    host_supported: true,
+}
+java_library {
+    name: "vogarexpectlib",
+    sdk_version: "core_current",
+    system_modules: "none",
+    host_supported: true,
+}
+java_library {
+    name: "wifi_framework_aconfig_flags_lib",
+    sdk_version: "core_current",
+    system_modules: "none",
+    host_supported: true,
+}
+
+// Host test utility referenced across many tests but defined only in the
+// removed tradefederation/CTS trees.
+java_library {
+    name: "compatibility-host-util",
+    sdk_version: "core_current",
+    system_modules: "none",
+    host_supported: true,
+}
+
+// frameworks/base's installable "ext" java_library has no srcs of its own —
+// its entire dex jar comes from these three static libs (external/libphonenumber,
+// external/tagsoup, external/rappor). None of those repos is in the minimal
+// tree, so Soong exported an installable Make module with an empty dex jar and
+// kati aborted with "ext: Installable device module must have LOCAL_SOONG_DEX_JAR set".
+// Stub all three together so ext gets a non-empty jar; recovery never installs it.
+java_library {
+    name: "libphonenumber-platform",
+    srcs: ["Stub.java"],
+    sdk_version: "core_current",
+    system_modules: "none",
+}
+java_library {
+    name: "tagsoup",
+    srcs: ["Stub.java"],
+    sdk_version: "core_current",
+    system_modules: "none",
+}
+java_library {
+    name: "rappor",
+    srcs: ["Stub.java"],
+    sdk_version: "core_current",
+    system_modules: "none",
+}
+
+// bionic's libc_common_shared whole_static_libs reference these two Rust
+// runtime crates. They are implementation details of AOSP's Rust stdlib
+// wiring; recovery never uses them directly, so empty rlib stubs satisfy
+// analysis/link until the real crates are needed.
+rust_library {
+    name: "libbionic_panic_abort",
+    min_sdk_version: "31",
+    crate_name: "bionic_panic_abort",
+    srcs: ["panic_abort.rs"],
+    edition: "2021",
+    no_stdlibs: true,
+    recovery_available: true,
+    vendor_available: true,
+    apex_available: [
+        "//apex_available:platform",
+        "//apex_available:anyapex",
+    ],
+}
+rust_library {
+    name: "liblibc_alloc_rust",
+    min_sdk_version: "31",
+    crate_name: "libc_alloc_rust",
+    srcs: ["libc_alloc.rs"],
+    edition: "2021",
+    no_stdlibs: true,
+    recovery_available: true,
+    vendor_available: true,
+    apex_available: [
+        "//apex_available:platform",
+        "//apex_available:anyapex",
+    ],
+}
+
+// assemble_vintf only includes libvts_vintf_test_common/common.h; it does not
+// call any of its functions. Stub the static lib and header so the host tool
+// builds without pulling in the full VTS test tree.
+cc_library_static {
+    name: "libvts_vintf_test_common",
+    host_supported: true,
+    stl: "none",
+    no_libcrt: true,
+    system_shared_libs: [],
+    export_include_dirs: ["vts_stub/include"],
+    sanitize: {
+        never: true,
+    },
+}
+
+// icu_aconfig_flags_lib lists this helper lib but never uses any of its
+// classes. An empty sdk-none java_library avoids the aconfig host build
+// failure without pulling prebuilts/sdk into the minimal tree.
+java_library {
+    name: "unsupportedappusage-sdk-none",
+    sdk_version: "none",
+    system_modules: "none",
+    host_supported: true,
+}
+
+// packages/modules/adb uses this generated header for PLATFORM_TOOLS_VERSION.
+// Defining the genrule locally avoids syncing development/sdk, whose
+// development/sdk/build/Android.bp violates java_device_for_host neverallows.
+genrule {
+    name: "platform_tools_version",
+    cmd: "sed 's/$${PLATFORM_SDK_VERSION}/0/ ; s/^Pkg.Revision=\\(.*\\)/#define PLATFORM_TOOLS_VERSION \"\\1\"/p ; d' $(in) > $(out)",
+    srcs: ["plat_tools_source.prop_template"],
+    out: ["platform_tools_version.h"],
+}
+
+// Minimal Guava classes needed by build/make/backported_fixes host tools.
+// Syncing external/guava drags in error-prone annotation and jsr305
+// dependencies that the reduced tree does not provide.
+java_library {
+    name: "guava",
+    srcs: [
+        "guava_stub/com/google/common/base/Preconditions.java",
+        "guava_stub/com/google/common/base/Throwables.java",
+        "guava_stub/com/google/common/collect/ImmutableList.java",
+        "guava_stub/com/google/common/io/Files.java",
+    ],
+    sdk_version: "core_current",
+    system_modules: "none",
+    host_supported: true,
+}
+
+// C replacement for librustc_demangle_static. The real crate is no_std and
+// needs a panic handler, which collides with the std-linked init ramdisk
+// staticlib once both are pulled into the same generated crate.
+cc_library_static {
+    name: "libunwindstack_demangle_stub",
+    min_sdk_version: "31",
+    host_supported: true,
+    recovery_available: true,
+    ramdisk_available: true,
+    vendor_ramdisk_available: true,
+    vendor_available: true,
+    product_available: true,
+    srcs: ["unwinding_stub/demangle_stub.c"],
+    export_include_dirs: ["unwinding_stub/include"],
+    apex_available: [
+        "//apex_available:platform",
+        "//apex_available:anyapex",
+    ],
+    stl: "none",
+    no_libcrt: true,
+    system_shared_libs: [],
+    sanitize: {
+        never: true,
+    },
+}

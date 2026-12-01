@@ -46,6 +46,18 @@ jobs:
       TOOLCHAIN_ROOT: ${{ github.workspace }}/toolchain
 
     steps:
+      - name: Checkout device tree (for scripts)
+        uses: actions/checkout@v6
+
+      - name: Free disk space first (fastfree scorch, 40 GiB target)
+        # Curated 47-tree index of disposable runner software. One parallel
+        # rm -rf per tree, all at once (batching was ~3x slower). No du -sk in
+        # CI: the list is pre-ordered biggest-first. Protects /opt/runner-cache
+        # (pinned Clang), ccache in ~/.cache/ccache, JDK 21 and Node toolcache.
+        timeout-minutes: 10
+        run: |
+          sudo python3 "$GITHUB_WORKSPACE/scripts/fastfree.py" scorch --target-gb 40
+
       - name: Configure swap space (24 GiB)
         uses: pierotofy/set-swap-space@master
         with:
@@ -84,16 +96,17 @@ jobs:
           git config --global user.email "324514544+sysretq0@users.noreply.github.com"
           git config --global color.ui false
 
-      - name: Restore slim Google Clang cache
+      - name: Restore full Google Clang cache (with libc++)
         id: clang-cache
-        # Key is kept verbatim from the kernel CI so the exact same cached
-        # Clang is reused; the "-rust" suffix is just part of that shared key.
+        # Recovery needs the C++ stdlib that kernel CI prunes away, so keep a
+        # separate cache of the full pinned Clang. It is still the user's own
+        # toolchain, downloaded once by setup-google-clang.sh and reused here.
         uses: actions/cache/restore@v6
         with:
           path: toolchain/clang-${{ env.CLANG_VERSION }}
-          key: aosp-clang-${{ env.CLANG_VERSION }}-kernel-slim-rust-${{ runner.os }}
+          key: aosp-clang-${{ env.CLANG_VERSION }}-full-${{ runner.os }}
 
-      - name: Setup Google Clang (kernel-slim)
+      - name: Setup Google Clang (full, with libc++)
         timeout-minutes: 10
         run: |
           # Use the canonical toolchain script from the kernel CI repo rather
@@ -103,17 +116,19 @@ jobs:
             https://raw.githubusercontent.com/sysretq0/advan-x1-android-mainline/main/scripts/setup-google-clang.sh \
             -o "$TOOL_SCRIPT"
           chmod +x "$TOOL_SCRIPT"
-          CLANG_DIR="$(PRUNE_FOR_KERNEL=1 "$TOOL_SCRIPT")"
+          CLANG_DIR="$("$TOOL_SCRIPT")"
           echo "$CLANG_DIR/bin" >> "$GITHUB_PATH"
           echo "CLANG_DIR=$CLANG_DIR" >> "$GITHUB_ENV"
           "$CLANG_DIR/bin/clang" --version | head -n 2
+          test -f "$CLANG_DIR/android_libc++/platform/aarch64/lib/libc++_static.a" \
+            || { echo "FATAL: cached Clang is missing libc++_static.a"; exit 1; }
 
-      - name: Save slim Google Clang cache
+      - name: Save full Google Clang cache
         if: ${{ steps.clang-cache.outputs.cache-hit != 'true' }}
         uses: actions/cache/save@v6
         with:
           path: toolchain/clang-${{ env.CLANG_VERSION }}
-          key: aosp-clang-${{ env.CLANG_VERSION }}-kernel-slim-rust-${{ runner.os }}
+          key: aosp-clang-${{ env.CLANG_VERSION }}-full-${{ runner.os }}
 
       - name: Restore ccache
         id: ccache-restore
@@ -145,78 +160,121 @@ jobs:
             ccache -s
           fi
 
-      - name: Sync LineageOS 24 + mainline/common + x1_mainline (recovery-slim)
+      - name: Sync minimal x1_mainline recovery tree
         run: |
           mkdir -p "$GITHUB_WORKSPACE/los/.repo/local_manifests"
           cd "$GITHUB_WORKSPACE/los"
 
-          repo init --depth=1 --partial-clone --clone-filter=blob:none \
-            -u https://github.com/LineageOS/android.git -b lineage-24.0 \
-            -g default,-darwin,-mips,-x86,-cts,-vts,-tradefed,-sysui-studio
+          # Our own minimal manifest (project list adapted from TWRP's minimal
+          # manifest, but pinned to LineageOS 24 / AOSP 17 + mainline/common).
+          timeout 300 repo init --depth=1 --partial-clone --clone-filter=blob:none \
+            -u https://github.com/sysretq0/android_device_advan_x1.git \
+            -m local_manifests/recovery_minimal.xml -b main
 
-          # Upstream mainline/common manifests (me-cafebabe-aosp-mainline lineage-24.0)
-          ML_BASE="https://raw.githubusercontent.com/me-cafebabe-aosp-mainline/local_manifests/lineage-24.0"
-          for mf in mainline-remotes.xml mainline.xml mainline-external.xml mainline-dep-lineageos.xml; do
-            curl -fsSL "$ML_BASE/$mf" -o ".repo/local_manifests/$mf"
-          done
-
-          # Device & vendor repos (device/mainline/common & friends come from mainline.xml above)
-          cat > .repo/local_manifests/advan_x1.xml <<'XML'
-          <?xml version="1.0" encoding="UTF-8"?>
-          <manifest>
-            <remote name="sysretq0"
-                    fetch="https://github.com/sysretq0/"
-                    revision="main" />
-            <project path="device/advan/x1_mainline"
-                     name="android_device_advan_x1"
-                     remote="sysretq0"
-                     revision="main" />
-            <project path="vendor/advan/x1_mainline"
-                     name="android_vendor_advan_x1"
-                     remote="sysretq0"
-                     revision="main" />
-          </manifest>
-          XML
-
-          # Drop large non-recovery projects to fit comfortably on ubuntu-latest
-          cat > .repo/local_manifests/99-slim-recovery.xml <<'XML'
-          <?xml version="1.0" encoding="UTF-8"?>
-          <manifest>
-            <remove-project name="platform/prebuilts/android-emulator" />
-            <remove-project name="platform/prebuilts/qemu-kernel" />
-            <remove-project name="platform/external/chromium-webview" />
-          </manifest>
-          XML
-
-          # Ignore remove-project misses if a repo name changed across branches
-          python3 - <<'PY'
-          import xml.etree.ElementTree as ET
-          from pathlib import Path
-
-          # Collect all declared project names across default + snippets + local manifests
-          declared = set()
-          for p in list(Path(".repo/manifests").rglob("*.xml")) + list(Path(".repo/local_manifests").glob("*.xml")):
-              if p.name == "99-slim-recovery.xml":
-                  continue
-              try:
-                  root = ET.parse(p).getroot()
-                  for el in root.findall("project"):
-                      declared.add(el.attrib.get("name", ""))
-              except Exception:
-                  pass
-
-          slim = Path(".repo/local_manifests/99-slim-recovery.xml")
-          root = ET.parse(slim).getroot()
-          for el in list(root.findall("remove-project")):
-              if el.attrib.get("name", "") not in declared:
-                  root.remove(el)
-          ET.ElementTree(root).write(slim, encoding="utf-8", xml_declaration=True)
-          print("Filtered 99-slim-recovery.xml:", slim.read_text())
-          PY
-
-          repo sync -c --no-clone-bundle --no-tags --optimized-fetch --prune --force-sync -j"$(nproc)"
+          timeout 900 repo sync -c --no-tags --no-clone-bundle -j"$(nproc)"
 
           df -h
+
+      - name: Point libc++_static at the cached Google Clang
+        # AOSP's llvm_prebuilt_library_static resolves the .a from
+        # prebuilts/clang/host/linux-x86/<LLVM_PREBUILTS_VERSION>. Supply a
+        # minimal Soong overlay there and symlink it to our own pinned,
+        # ccached Clang instead of syncing a second Clang prebuilt repo.
+        run: |
+          python3 - <<'PY'
+          import os, shutil
+
+          top = os.path.join(os.environ["GITHUB_WORKSPACE"], "los")
+          src = os.path.join(top, "device/advan/x1_mainline/clang_overlay")
+          dst = os.path.join(top, "prebuilts/clang/host/linux-x86")
+          os.makedirs(os.path.join(dst, "soong"), exist_ok=True)
+          # Source files end in .bp.in so Soong never parses the originals in
+          # the device tree; only the copied .bp files are seen.
+          for name, target in (
+              ("Android.bp.in", "Android.bp"),
+              ("soong/Android.bp.in", "soong/Android.bp"),
+              ("soong/clangprebuilts.go", "soong/clangprebuilts.go"),
+          ):
+              shutil.copyfile(os.path.join(src, name), os.path.join(dst, target))
+          link = os.path.join(dst, "clang-" + os.environ["CLANG_VERSION"])
+          if os.path.lexists(link):
+              os.unlink(link)
+          os.symlink(os.environ["CLANG_DIR"], link)
+          assert os.path.isfile(os.path.join(
+              link, "android_libc++/platform/aarch64/lib/libc++_static.a"))
+          print("libc++ overlay ready:", link)
+          PY
+          echo "LLVM_PREBUILTS_VERSION=clang-${{ env.CLANG_VERSION }}" >> "$GITHUB_ENV"
+
+      - name: Provide CFI blocklist stub
+        # Soong's cfi_blocklist property checks this exact path. external/compiler-rt
+        # is deliberately not synced into the minimal tree, so materialize an
+        # empty blocklist; no CFI-enabled module actually needs real entries.
+        run: |
+          mkdir -p "$GITHUB_WORKSPACE/los/external/compiler-rt/lib/cfi"
+          cat > "$GITHUB_WORKSPACE/los/external/compiler-rt/lib/cfi/cfi_blocklist.txt" <<'EOF'
+          # Minimal CFI blocklist for the reduced recovery tree.
+          EOF
+          ls -l "$GITHUB_WORKSPACE/los/external/compiler-rt/lib/cfi/cfi_blocklist.txt"
+
+      - name: Select fstab source for storage mode
+        # One prebuilt_etc owns both vendor and ramdisk install paths; only its
+        # source changes between twin and pristine storage.
+        run: |
+          BP="$GITHUB_WORKSPACE/los/device/advan/x1_mainline/configs/fstab/Android.bp"
+          if [ "${{ inputs.storage_mode }}" = "pristine" ]; then
+            sed -i 's|src: "fstab.mt6789.twin"|src: "fstab.mt6789"|' "$BP"
+          fi
+          grep -n 'src:' "$BP"
+
+      - name: Mark sepolicy service fuzzers non-fuzz
+        # The recovery build is non-fuzz: only bootimage/vendorbootimage are
+        # built. Point the sepolicy service-fuzzer bindings at
+        # EXCEPTION_NO_FUZZER so Soong does not require fuzz-only modules that
+        # are absent from this minimal tree.
+        run: |
+          cd "$GITHUB_WORKSPACE/los/system/sepolicy"
+          PATCH="$GITHUB_WORKSPACE/los/device/advan/x1_mainline/patches/sepolicy-non-fuzz.patch"
+          git apply --check "$PATCH"
+          git apply "$PATCH"
+          echo "sepolicy fuzzer bindings disabled; remaining fuzzers:"
+          grep -c '\[\]string{' build/soong/service_fuzzer_bindings.go || true
+
+      - name: Disable Error Prone in minimal tree
+        # Only two modules explicitly enable it; external/error_prone is not in
+        # this 75-project manifest, so Soong aborts on them during analysis.
+        run: |
+          # git apply from los/ discovers the outer checkout repo and silently
+          # skips paths outside the cwd. GNU patch -d targets the sync root.
+          patch -p1 -d "$GITHUB_WORKSPACE/los" \
+            < "$GITHUB_WORKSPACE/los/device/advan/x1_mainline/patches/no-errorprone.patch"
+          echo "verify ahat errorprone:"; grep -n -A2 'errorprone:' "$GITHUB_WORKSPACE/los/art/tools/ahat/Android.bp"
+          echo "verify error_prone.go:"; grep -n 'ErrorProneFlags' "$GITHUB_WORKSPACE/los/build/soong/java/config/error_prone.go"
+
+      - name: Drop zstd from vendor/lineage product packages
+        # external/zstd is now synced and defines zstd as cc_binary_host. Make
+        # rejects host modules in PRODUCT_PACKAGES; it was an inert placeholder
+        # before the native library closure repos were added.
+        run: |
+          patch -p1 -d "$GITHUB_WORKSPACE/los/vendor/lineage" \
+            < "$GITHUB_WORKSPACE/los/device/advan/x1_mainline/patches/vendor-lineage-no-zstd.patch"
+
+      - name: Enable libsysutils recovery variant
+        # AOSP system/core omits recovery_available on libsysutils; the
+        # LineageOS recovery volume_manager links its recovery variant.
+        run: |
+          patch -p1 -d "$GITHUB_WORKSPACE/los/system/core" \
+            < "$GITHUB_WORKSPACE/los/device/advan/x1_mainline/patches/system-core-libsysutils-recovery.patch"
+          echo "verify:"; grep -n 'recovery_available' "$GITHUB_WORKSPACE/los/system/core/libsysutils/Android.bp"
+
+      - name: Replace libunwindstack Rust demangler with C stub
+        # librustc_demangle_static is no_std and needs a panic handler, which
+        # collides with std in init_first_stage's generated Rust staticlib.
+        # A plain C stub of rustc_demangle() avoids Rust entirely here.
+        run: |
+          patch -p1 -d "$GITHUB_WORKSPACE/los/system/unwinding" \
+            < "$GITHUB_WORKSPACE/los/device/advan/x1_mainline/patches/system-unwinding-demangle.patch"
+          echo "verify:"; grep -n 'libunwindstack_demangle_stub' "$GITHUB_WORKSPACE/los/system/unwinding/libunwindstack/Android.bp"
 
       - name: Stage prebuilt Stage kernel from ci-bringup
         env:
@@ -240,8 +298,17 @@ jobs:
           source build/envsetup.sh
           source vendor/lineage/vars/aosp_target_release
           export TARGET_ADVAN_X1_TWIN_STORAGE="$TWIN"
+          # Keep the swiftshader BoardConfig include out of the minimal tree.
+          export TARGET_GRAPHICS=mesa
           lunch "lineage_x1_mainline-${aosp_target_release}-userdebug"
-          m ${{ inputs.targets }}
+          # Partial 75-project tree: let Soong placeholder unresolved modules
+          # from unrelated host/test trees instead of failing analysis one by
+          # one. Recovery targets themselves use the real synced modules.
+          # -k keeps ninja going after the first failed edge so one run
+          # reports the whole remaining missing-dependency closure at once.
+          # Soong emits these as `echo 'module X missing dependencies: ...'`,
+          # and a fail-fast build only ever revealed one per ~15 min run.
+          m -k ALLOW_MISSING_DEPENDENCIES=true ${{ inputs.targets }}
           if [ "${{ inputs.use_ccache }}" = "true" ]; then
             ccache -s
           fi

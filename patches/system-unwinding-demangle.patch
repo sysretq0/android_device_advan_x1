@@ -1,0 +1,11 @@
+--- a/libunwindstack/Android.bp
++++ b/libunwindstack/Android.bp
+@@ -130,7 +130,7 @@
+     ],
+ 
+     whole_static_libs: [
+-        "librustc_demangle_static",
++        "libunwindstack_demangle_stub",
+         "libzstd",
+     ],
+ 

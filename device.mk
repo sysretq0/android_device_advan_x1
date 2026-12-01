@@ -53,15 +53,9 @@ PRODUCT_PACKAGES += \
     android.hardware.boot-service.default_recovery
 
 # Init, ueventd, fstab, modprobe
-ifeq ($(TARGET_ADVAN_X1_TWIN_STORAGE),true)
+# The single fstab module's source is selected by CI for twin/pristine storage.
 PRODUCT_PACKAGES += \
-    fstab.mt6789.twin \
-    fstab.mt6789.twin.ramdisk
-else
-PRODUCT_PACKAGES += \
-    fstab.mt6789 \
-    fstab.mt6789.ramdisk
-endif
+    fstab.mt6789
 
 PRODUCT_PACKAGES += \
     init.mt6789.rc \

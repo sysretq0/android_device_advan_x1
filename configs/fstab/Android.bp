@@ -3,16 +3,12 @@
 // SPDX-License-Identifier: Apache-2.0
 //
 
+// A single fstab module owns both the vendor and ramdisk install paths.
+// Two prebuilt_etc modules both installing as fstab.mt6789 make kati abort
+// with "overriding commands for target .../fstab.mt6789". The CI selects the
+// source file for pristine storage by rewriting the src property below.
 prebuilt_etc {
     name: "fstab.mt6789",
-    src: "fstab.mt6789",
-    vendor: true,
-    ramdisk_available: true,
-}
-
-prebuilt_etc {
-    name: "fstab.mt6789.twin",
-    filename: "fstab.mt6789",
     src: "fstab.mt6789.twin",
     vendor: true,
     ramdisk_available: true,
