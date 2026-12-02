@@ -188,6 +188,10 @@
   <project path="external/brotli" name="platform/external/brotli" remote="aosp" />
   <project path="external/e2fsprogs" name="platform/external/e2fsprogs" remote="aosp" />
   <project path="external/f2fs-tools" name="platform/external/f2fs-tools" remote="aosp" />
+  <!-- Real CFI blocklist (replaces synthetic stub) + recovery shell & CLI tools -->
+  <project path="external/compiler-rt" name="platform/external/compiler-rt" remote="aosp" />
+  <project path="external/mksh" name="platform/external/mksh" remote="aosp" />
+  <project path="external/toybox" name="platform/external/toybox" remote="aosp" />
   <!-- bionic portable-simd (strlen/memchr) needs highway SIMD headers. -->
   <project path="external/google-highway" name="platform/external/google-highway" remote="aosp" />
   <project path="external/googletest" name="platform/external/googletest" remote="aosp" />

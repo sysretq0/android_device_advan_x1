@@ -207,13 +207,6 @@ jobs:
           PY
           echo "LLVM_PREBUILTS_VERSION=clang-${{ env.CLANG_VERSION }}" >> "$GITHUB_ENV"
 
-      - name: Provide CFI blocklist stub
-        run: |
-          mkdir -p "$GITHUB_WORKSPACE/los/external/compiler-rt/lib/cfi"
-          cat > "$GITHUB_WORKSPACE/los/external/compiler-rt/lib/cfi/cfi_blocklist.txt" <<'EOF'
-          # Minimal CFI blocklist for the OSS vendor tree.
-          EOF
-
       - name: Select fstab source for storage mode
         run: |
           BP="$GITHUB_WORKSPACE/los/device/advan/x1_mainline/configs/fstab/Android.bp"

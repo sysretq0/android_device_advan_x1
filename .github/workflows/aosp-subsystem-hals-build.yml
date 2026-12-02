@@ -243,9 +243,6 @@ jobs:
           PY
           echo "LLVM_PREBUILTS_VERSION=clang-${{ env.CLANG_VERSION }}" >> "$GITHUB_ENV"
 
-          mkdir -p "$GITHUB_WORKSPACE/los/external/compiler-rt/lib/cfi"
-          printf '# Minimal CFI blocklist\n' > "$GITHUB_WORKSPACE/los/external/compiler-rt/lib/cfi/cfi_blocklist.txt"
-
           BP="$GITHUB_WORKSPACE/los/device/advan/x1_mainline/configs/fstab/Android.bp"
           if [ "${{ inputs.storage_mode }}" = "pristine" ]; then
             sed -i 's|src: "fstab.mt6789.twin"|src: "fstab.mt6789"|' "$BP"
