@@ -245,17 +245,16 @@ jobs:
 
   # ---------------------------------------------------------------------------
   # Job 2: Slim AOSP / LineageOS 24 OSS Vendor HALs (137 repos, +4 over recovery)
-  # Stays inside 16 GiB RAM (GOGC=50 + GOMEMLIMIT=12GiB + 32 GiB swap).
+  # Uses zram (zstd, pri=100) ahead of 24 GiB disk swap (pri=10) + -j$(nproc)
+  # to prevent Azure OS-disk swap thrashing without throttling Go GC.
   # ---------------------------------------------------------------------------
   vendor-hals:
     if: ${{ inputs.run_vendor_hals_job == true }}
     runs-on: ubuntu-latest
-    timeout-minutes: 300
+    timeout-minutes: 120
     env:
       CLANG_VERSION: r614150
       TOOLCHAIN_ROOT: ${{ github.workspace }}/toolchain
-      GOGC: "50"
-      GOMEMLIMIT: "12GiB"
 
     steps:
       - name: Checkout device tree (for scripts)
@@ -266,10 +265,31 @@ jobs:
         run: |
           sudo python3 "$GITHUB_WORKSPACE/scripts/fastfree.py" scorch --target-gb 50
 
-      - name: Configure swap space (32 GiB)
+      - name: Configure swap space (24 GiB disk fallback, pri=10)
         uses: pierotofy/set-swap-space@master
         with:
-          swap-size-gb: 32
+          swap-size-gb: 24
+
+      - name: Enable zram (12 GiB zstd, pri=100) ahead of disk swap
+        run: |
+          # Re-enable /swapfile at low priority (10) and place fast compressed
+          # in-RAM zram at priority 100 so spikes compress in RAM (~4 GB/s)
+          # instead of wedging the VM on Azure OS-disk swap IOPS.
+          if swapon --show=NAME --noheadings | grep -qx '/swapfile'; then
+            sudo swapoff /swapfile
+            sudo swapon -p 10 /swapfile
+          fi
+          if sudo modprobe zram num_devices=1 2>/dev/null; then
+            echo zstd | sudo tee /sys/block/zram0/comp_algorithm >/dev/null || true
+            echo 12G | sudo tee /sys/block/zram0/disksize >/dev/null
+            sudo mkswap /dev/zram0
+            sudo swapon -p 100 /dev/zram0
+            sudo sysctl -w vm.page-cluster=0 >/dev/null || true
+          else
+            echo "zram kernel module unavailable; using disk swap only"
+          fi
+          swapon --show
+          free -h
 
       - name: Install Android build dependencies & repo tool
         timeout-minutes: 10
@@ -438,6 +458,7 @@ jobs:
 
       - name: Build slim OSS vendorimage + vendor_dlkmimage
         id: compile-vendor
+        timeout-minutes: 75
         run: |
           cd "$GITHUB_WORKSPACE/los"
           TWIN=true
@@ -455,6 +476,7 @@ jobs:
           export TARGET_GRAPHICS_EGL=none
           export TARGET_GRAPHICS_VULKAN=none
           export TARGET_GRAPHICS_ALLOCATOR_HAL=minigbm-upstream
+          export TARGET_MINIGBM_UPSTREAM_INSIDE_APEX=false
           export TARGET_GRAPHICS_COMPOSER_HAL=drmfb-composer
           export TARGET_HEALTH_HAL=default-aidl
           export TARGET_LIGHT_HAL=none
@@ -467,11 +489,24 @@ jobs:
           export TARGET_ENABLE_FBKEYBOARD=false
           export TARGET_KEYMINT_HAL_DEFAULT_INSIDE_APEX=false
 
+          # Periodic memory/process heartbeat so any stall immediately names the culprit.
+          (
+            while sleep 60; do
+              MEM=$(free -m | awk '/Mem:/ {printf "ram=%d/%dM(avail=%dM)", $3, $2, $7} /Swap:/ {printf " swap=%d/%dM", $3, $2}')
+              TOP=$(ps -eo comm=,rss= --sort=-rss | head -n 4 | awk '{printf "%s(%dM) ", $1, $2/1024}')
+              echo "[heartbeat $(date -u +%H:%M:%S)] $MEM | top-rss: $TOP"
+            done
+          ) &
+          HB_PID=$!
+          trap 'kill "$HB_PID" 2>/dev/null || true' EXIT
+
           lunch "lineage_x1_mainline-${aosp_target_release}-userdebug"
-          m -k ALLOW_MISSING_DEPENDENCIES=true ${{ inputs.targets }}
+          m -j"$(nproc)" -k ALLOW_MISSING_DEPENDENCIES=true ${{ inputs.targets }}
           if [ "${{ inputs.use_ccache }}" = "true" ]; then
             ccache -s
           fi
+          swapon --show || true
+          free -h
           df -h
 
       - name: Save ccache
