@@ -86,6 +86,31 @@ jobs:
           git clone --depth=1 -b lineage-24.0 https://github.com/me-cafebabe-aosp-mainline/android_external_libdrm-upstream.git "$GITHUB_WORKSPACE/libdrm"
           git clone --depth=1 -b lineage-24.0 https://github.com/me-cafebabe-aosp-mainline/android_external_mesa.git "$GITHUB_WORKSPACE/mesa"
 
+      - name: Stage prebuilt Mesa build-dep native tools
+        # Panfrost GL needs CLC/vtn_bindgen2/panfrost_compile at build time to
+        # generate libpan shaders. AOSP uses prebuilt native tools from
+        # prebuilts/mesa-build-dep; with mesa-clc=system and precomp-compiler=system
+        # Mesa finds them in PATH and does not require LLVM/SPIRV-Tools dev libs
+        # in the NDK cross sysroot. Sparse clone keeps the ~460 MiB repo down to
+        # the wrappers/binaries/lib64 plus lib/clang resource headers
+        # (opencl-c-base.h) that mesa_clc needs at shader-generation time.
+        run: |
+          git clone --depth=1 --filter=blob:none --no-checkout -b lineage-24.0 \
+            https://github.com/LineageOS/android_prebuilts_mesa-build-dep.git \
+            "$GITHUB_WORKSPACE/mesa-build-dep"
+          cd "$GITHUB_WORKSPACE/mesa-build-dep"
+          git sparse-checkout set --no-cone \
+            'bin/.mesa-build-dep_wrapper' \
+            'bin/mesa_clc*' 'bin/vtn_bindgen2*' 'bin/panfrost_compile*' \
+            'lib64/*' 'lib/clang/*' 'lib/llvm-19/lib/clang/19/include/*'
+          git checkout
+          for tool in mesa_clc vtn_bindgen2 panfrost_compile; do
+            test -x "bin/$tool" || { echo "FATAL: missing $tool"; exit 1; }
+          done
+          test -f lib64/ld-linux-x86-64.so.2
+          echo "MESA_BUILD_DEP=$GITHUB_WORKSPACE/mesa-build-dep" >> "$GITHUB_ENV"
+          ls -lh bin/mesa_clc.real bin/vtn_bindgen2.real bin/panfrost_compile.real
+
       - name: Cross-compile libdrm + Mesa Panfrost (arm64-v8a Android API 35)
         id: build-mesa
         run: |
@@ -95,6 +120,7 @@ jobs:
           export CCACHE_DIR="$HOME/.cache/ccache-mesa"
           export CCACHE_MAXSIZE="1.5G"
           export CCACHE_COMPRESS=1
+          export PATH="$MESA_BUILD_DEP/bin:$PATH"
           ccache -z || true
 
           cat > "$GITHUB_WORKSPACE/android-arm64.cross" <<EOF
@@ -106,10 +132,10 @@ jobs:
           pkg-config = 'pkg-config'
 
           [built-in options]
-          c_args = ['-Wno-error', '-D__ANDROID_API__=35']
-          cpp_args = ['-Wno-error', '-D__ANDROID_API__=35']
-          c_link_args = ['-static-libgcc']
-          cpp_link_args = ['-static-libstdc++']
+          c_args = ['-Wno-error', '-D__ANDROID_API__=35', '-I$SYSROOT/usr/include', '-I$SYSROOT/usr/include/libdrm']
+          cpp_args = ['-Wno-error', '-D__ANDROID_API__=35', '-I$SYSROOT/usr/include', '-I$SYSROOT/usr/include/libdrm']
+          c_link_args = ['-static-libgcc', '-L$SYSROOT/usr/lib']
+          cpp_link_args = ['-static-libstdc++', '-L$SYSROOT/usr/lib']
 
           [properties]
           pkg_config_libdir = '$SYSROOT/usr/lib/pkgconfig'
@@ -140,6 +166,8 @@ jobs:
             --prefix=/usr --libdir=lib --buildtype=release \
             -Dplatforms=android \
             -Dplatform-sdk-version=35 \
+            -Dmesa-clc=system \
+            -Dprecomp-compiler=system \
             -Dandroid-stub=true \
             -Dandroid-strict=false \
             -Dandroid-libbacktrace=disabled \

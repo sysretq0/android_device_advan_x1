@@ -79,6 +79,10 @@
   <project path="system/bpf" name="platform/system/bpf" remote="aosp" />
   <!-- elfutils_transitive_defaults required by ART test defaults -->
   <project path="external/elfutils" name="platform/external/elfutils" remote="aosp" />
+  <!-- vendorimage validates audio_policy_configuration.xml with the xmllint
+       host tool (cc_binary_host in external/libxml2); external/icu already
+       provides its libicu18n/libicuuc host shared libs. -->
+  <project path="external/libxml2" name="platform/external/libxml2" remote="aosp" />
   <!-- ART core stubs required by Soong core-libraries -->
   <project path="libcore" name="platform/libcore" remote="aosp" />
   <!-- ART core library stubs required by Soong core-libraries -->
@@ -242,6 +246,17 @@
   <!-- vendor_dlkmimage packaging needs the depmod host tool (cc_binary_host
        "depmod" + static "libkmod") from external/kmod to generate modules.dep. -->
   <project path="external/kmod" name="platform/external/kmod" remote="aosp" />
+  <!-- Stage 6a vendor HAL link/compile closure, added as whole dependency layer:
+       expat (aapt2), jsmn (clearkey DRM), eigen + libdivsufsort (bsdiff),
+       libcppbor (keymint/gatekeeper), libdmabufheap (minigbm),
+       system/media (libaudio_system_headers / system/audio.h). -->
+  <project path="external/expat" name="platform/external/expat" remote="aosp" />
+  <project path="external/jsmn" name="platform/external/jsmn" remote="aosp" />
+  <project path="external/eigen" name="platform/external/eigen" remote="aosp" />
+  <project path="external/libdivsufsort" name="platform/external/libdivsufsort" remote="aosp" />
+  <project path="system/libcppbor" name="platform/system/libcppbor" remote="aosp" />
+  <project path="system/memory/libdmabufheap" name="platform/system/memory/libdmabufheap" remote="aosp" />
+  <project path="system/media" name="platform/system/media" remote="aosp" />
   <project path="system/gatekeeper" name="platform/system/gatekeeper" remote="aosp" />
   <project path="system/keymint" name="platform/system/keymint" remote="aosp" />
   <project path="system/security" name="LineageOS/android_system_security" remote="lineage" />
