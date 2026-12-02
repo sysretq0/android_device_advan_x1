@@ -100,8 +100,12 @@ TARGET_SCREEN_DENSITY := 480
 TARGET_USERIMAGES_USE_EXT4 := true
 TARGET_USERIMAGES_USE_F2FS := true
 
-# Graphics (Stage 1-4 uses swiftshader via TARGET_INITIAL_BRINGUP; minigbm for arm64)
-$(call soong_config_set,minigbm_upstream,platform,all_arm)
+# Graphics: use minigbm-upstream "generic" platform (NOT all_arm).
+# all_arm enables ChromeOS-only -DDRV_MEDIATEK (mediatek.c), which both
+# calls out-of-tree DRM_MTK_GEM_CREATE and never calls drmDropMaster() on
+# /dev/dri/card0, blocking drmfb-composer with EACCES. Mainline mediatek-drm
+# uses standard DRM_GEM_DMA_DRIVER_OPS, handled cleanly by INIT_DUMB_DRIVER(mediatek).
+$(call soong_config_set,minigbm_upstream,platform,generic)
 
 # Kernel modules (Stage 2 core drivers are built-in =y; vendor_dlkm holds loadable modules)
 BOARD_VENDOR_KERNEL_MODULES := $(wildcard $(DEVICE_PATH)/prebuilt-kernel/vendor_dlkm/*.ko)
