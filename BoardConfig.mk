@@ -66,15 +66,14 @@ BOARD_MKBOOTIMG_ARGS += \
 BOARD_PREBUILT_DTBIMAGE_DIR := $(DEVICE_PATH)/prebuilt-kernel/dtb
 
 # Boot parameters (Stage 2: UART0 serial console -> Loki-Hyp LKCN + ramoops).
-# Note: stock MT6789 LK (lk_a) constructs its own bootconfig and ignores
-# vendor_boot.img's bootconfig trailer (stock vendor_boot_b has bc_sz=0), so
-# mirror critical androidboot.* parameters on BOARD_KERNEL_CMDLINE in addition
-# to BOARD_BOOTCONFIG and the DTB /firmware/android hardware="mt6789" node.
+# Note: MT6789 LK (lk_a) routes androidboot.* tokens from cmdline into bootconfig
+# AND appends its own androidboot.hardware/verifiedbootstate/slot_suffix/vbmeta.*
+# into bootconfig. Duplicating any androidboot.* key between cmdline, BOARD_BOOTCONFIG,
+# and LK causes Linux xbc_init() to abort with "Failed to parse bootconfig: Value is
+# redefined", dropping slot_suffix + force_normal_boot! Keep ONLY kernel params on
+# BOARD_KERNEL_CMDLINE and ONLY non-LK-owned androidboot.* keys in BOARD_BOOTCONFIG.
 BOARD_KERNEL_CMDLINE := \
     $(MAINLINE_COMMON_KERNEL_PARAMS) \
-    $(MAINLINE_COMMON_ANDROIDBOOT_PARAMS) \
-    androidboot.hardware=mt6789 \
-    androidboot.verifiedbootstate=orange \
     earlycon=uart8250,mmio32,0x11002000 \
     console=ttyS0,115200n8 \
     8250.nr_uarts=4 \
@@ -87,13 +86,9 @@ BOARD_KERNEL_CMDLINE := \
     ramoops.console_size=0x40000
 
 BOARD_BOOTCONFIG := \
-    $(MAINLINE_COMMON_ANDROIDBOOT_PARAMS) \
-    androidboot.hardware=mt6789 \
-    androidboot.verifiedbootstate=orange
+    $(MAINLINE_COMMON_ANDROIDBOOT_PARAMS)
 
 ifeq ($(TARGET_INITIAL_BRINGUP),true)
-BOARD_KERNEL_CMDLINE += \
-    androidboot.insecure_adb=1
 BOARD_BOOTCONFIG += \
     androidboot.insecure_adb=1
 endif
