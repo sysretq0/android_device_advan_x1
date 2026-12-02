@@ -40,7 +40,7 @@ TARGET_CPU_VARIANT := cortex-a55
 BOARD_AVB_ENABLE := true
 BOARD_AVB_MAKE_VBMETA_IMAGE_ARGS += --flags 3
 
-# Boot Image v4 (booted by Loki v5 already flashed on lk_a; verified live from
+# Boot Image v4 (booted by Loki v3 [advan_x1_v5 baseline] on lk_a; verified live from
 # /dev/disk/by-partlabel/boot_a and vendor_boot_a: kaddr=0x40000000,
 # raddr=0x66f00000, dtb_addr=0x47c80000, tags=0x47c80000, pagesize=4096)
 BOARD_BOOT_HEADER_VERSION := 4

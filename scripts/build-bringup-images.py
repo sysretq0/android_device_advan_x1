@@ -3,7 +3,7 @@
 
 Designed for fast GitHub Actions CI on ubuntu-latest during Stages 2-4 bringup:
   - Packs Android Boot Image v4 (boot.img + vendor_boot.img) matching live slot _a
-    Loki v5 hardware parameters (pagesize=4096, base=0x40000000, kernel_offset=0x0,
+    Loki v3 (advan_x1_v5 baseline) hardware parameters (pagesize=4096, base=0x40000000, kernel_offset=0x0,
     ramdisk_offset=0x26f00000, dtb_offset=0x07c80000, tags_offset=0x07c80000).
   - Builds ext4 vendor.img and vendor_dlkm.img with device configs, init rc, fstab,
     ueventd, vendor.prop, modprobe load lists, and compiled vendor_dlkm/*.ko.

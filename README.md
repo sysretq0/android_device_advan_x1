@@ -23,12 +23,14 @@ Active bringup stage: **Stage 6a (SPI0 + Chipone ICNL9922C Touch + MT6779 Keypad
 
 ## Before flashing the Android build
 
-1. Loki v5 (`mainline_android` DTB shim + persistent `LKCN` @ `0xD03E0000` in `RKP_NS`) is flashed on `lk_a` with stock `dtbo_a` intact — **leave `lk_b` and `dtbo_b` untouched as fallback**.
+1. **Loki v3** (`advan_x1_v5` baseline: `mainline_android` DTB shim + EL3 SMC/FWMP/SPMT + EL2 Stage-2 MMIO & persistent `LKCN` @ `0xD03E0000` + `FORCE PMSG LOG` in `RKP_NS`) is flashed on `lk_a` with stock `dtbo_a` intact — **leave `lk_b` and `dtbo_b` untouched as fallback**.
 2. Back up `boot_a` and `vendor_boot_a` before flashing slot `_a`.
 3. Keep `TARGET_ADVAN_X1_TWIN_STORAGE=true` (default during bringup) so slot `_a`
    mounts `twinmeta` + `twindata` and leaves stock Android on slot `_b` untouched.
-4. Keep Loki-Hyp console capture active (`boot_para@0x0FF100`, `0x11002000`) to read
-   boot logs across warm reboots via `loki_hyp_dump.py console` (`LKCN` @ `0xD03E0000`) and `/var/lib/systemd/pstore/console-ramoops-0`.
+4. Keep Loki v3 telemetry armed via `/usr/local/bin/loki` (`sudo /usr/local/bin/loki status`,
+   `loki config hyp --mode persistent --console`, `loki config pmsg --mode persistent`) and harvest
+   full post-boot logs across warm reboots via `sudo /usr/local/bin/loki collect --out <dir>`
+   (or `loki console` / `loki pmsg` / `loki smc dump` / `loki mmio`).
 
 ## Additional repositories required to build
 
