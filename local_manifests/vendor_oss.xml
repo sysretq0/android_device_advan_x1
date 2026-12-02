@@ -239,6 +239,9 @@
        so soong_build stays inside 16 GiB RAM; Mesa Panfrost is compiled in a
        separate standalone Meson job and injected in the collector job). -->
   <project path="external/minigbm-upstream" name="android_external_minigbm-upstream" remote="Mainline" />
+  <!-- vendor_dlkmimage packaging needs the depmod host tool (cc_binary_host
+       "depmod" + static "libkmod") from external/kmod to generate modules.dep. -->
+  <project path="external/kmod" name="platform/external/kmod" remote="aosp" />
   <project path="system/gatekeeper" name="platform/system/gatekeeper" remote="aosp" />
   <project path="system/keymint" name="platform/system/keymint" remote="aosp" />
   <project path="system/security" name="LineageOS/android_system_security" remote="lineage" />
