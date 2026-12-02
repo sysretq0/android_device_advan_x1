@@ -345,7 +345,13 @@ jobs:
           p = subprocess.run(["sh", "-c", "lz4 -dc | cpio -t 2>/dev/null"], input=rd, capture_output=True, check=True)
           entries = set(p.stdout.decode(errors="replace").splitlines())
           print(f"vendor_ramdisk cpio entries: {len(entries)}")
-          for req in ("system/bin/recovery", "first_stage_ramdisk/system/etc/fstab.mt6789"):
+          for req in (
+              "system/bin/recovery",
+              "system/bin/recovery_udc_init",
+              "system/bin/make_f2fs",
+              "system/bin/fsck.f2fs",
+              "first_stage_ramdisk/system/etc/fstab.mt6789",
+          ):
               assert any(e.endswith(req) for e in entries), f"Missing required entry in vendor_ramdisk: {req}"
           print("vendor_ramdisk content verification: OK")
           PY

@@ -23,8 +23,14 @@ prebuilt_etc {
     recovery: true,
 }
 
-sh_binary {
+cc_binary {
     name: "recovery_udc_init",
-    src: "recovery_udc_init.sh",
+    srcs: ["recovery_udc_init.cpp"],
+    shared_libs: ["libbase"],
+    cflags: [
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+    ],
     recovery: true,
 }

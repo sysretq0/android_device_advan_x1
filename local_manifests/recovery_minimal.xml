@@ -187,6 +187,7 @@
   <project path="external/boringssl" name="platform/external/boringssl" remote="aosp" />
   <project path="external/brotli" name="platform/external/brotli" remote="aosp" />
   <project path="external/e2fsprogs" name="platform/external/e2fsprogs" remote="aosp" />
+  <project path="external/f2fs-tools" name="platform/external/f2fs-tools" remote="aosp" />
   <!-- bionic portable-simd (strlen/memchr) needs highway SIMD headers. -->
   <project path="external/google-highway" name="platform/external/google-highway" remote="aosp" />
   <project path="external/googletest" name="platform/external/googletest" remote="aosp" />

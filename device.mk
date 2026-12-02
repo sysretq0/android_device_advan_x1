@@ -47,10 +47,12 @@ $(call inherit-product, frameworks/native/build/phone-xhdpi-6144-dalvik-heap.mk)
 # Scoped Storage (supported by AOSP android-mainline ACK)
 $(call inherit-product, $(SRC_TARGET_DIR)/product/emulated_storage.mk)
 
-# Boot control & fastbootd
+# Boot control, fastbootd, and recovery F2FS tools
 PRODUCT_PACKAGES += \
     android.hardware.boot-service.default \
-    android.hardware.boot-service.default_recovery
+    android.hardware.boot-service.default_recovery \
+    make_f2fs.recovery \
+    fsck.f2fs.recovery
 
 # Init, ueventd, fstab, modprobe
 # The single fstab module's source is selected by CI for twin/pristine storage.
