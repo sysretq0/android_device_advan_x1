@@ -7,26 +7,9 @@ package {
     default_applicable_licenses: ["Android-Apache-2.0"],
 }
 
-// Generic inert library stubs. Empty archives are fine: the corresponding
-// HALs are disabled for Stage 6a (TARGET_*_HAL=none) and these libraries are
-// only present as link-time shape holders in the build graph.
-cc_library_static {
-    name: "libscrypt_static",
-    host_supported: true,
-    vendor_available: true,
-    product_available: true,
-    recovery_available: true,
-    stl: "none",
-    no_libcrt: true,
-    system_shared_libs: [],
-    sanitize: { never: true },
-    min_sdk_version: "31",
-    apex_available: ["//apex_available:platform", "//apex_available:anyapex"],
-}
-
-
-
-
+// Generic inert library stub. Empty archive is fine: TARGET_AUDIO_HAL=none and
+// libaudiopreprocessing is omitted for Stage 6a, so this is only a Soong graph
+// shape holder.
 cc_library_static {
     name: "webrtc_audio_processing",
     host_supported: true,
@@ -39,37 +22,6 @@ cc_library_static {
     sanitize: { never: true },
     min_sdk_version: "31",
     apex_available: ["//apex_available:platform", "//apex_available:anyapex"],
-}
-
-cc_library_static {
-    name: "server_configurable_flags",
-    host_supported: true,
-    vendor_available: true,
-    product_available: true,
-    recovery_available: true,
-    stl: "none",
-    no_libcrt: true,
-    system_shared_libs: [],
-    sanitize: { never: true },
-    min_sdk_version: "31",
-    apex_available: ["//apex_available:platform", "//apex_available:anyapex"],
-}
-
-// Tool / flag-name placeholders. These are only referenced by APEX packaging
-// rules and framework-res in the reduced tree; no code is compiled from them.
-filegroup { name: "dexdeps" }
-java_library {
-    name: "apksig",
-    host_supported: true,
-    srcs: ["ApksigStub.java"],
-    sdk_version: "current",
-}
-
-// external/protobuf's python_library uses libs: ["py-six"], so the placeholder
-// must itself be a Python library, not a filegroup.
-python_library {
-    name: "py-six",
-    srcs: ["six.py"],
 }
 
 // APEX signing key placeholders. The keymint non-secure APEX uses key:

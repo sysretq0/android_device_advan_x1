@@ -257,6 +257,8 @@ jobs:
           patch -p1 -d "$GITHUB_WORKSPACE/los/vendor/lineage" < "$GITHUB_WORKSPACE/los/device/advan/x1_mainline/patches/vendor-lineage-no-zstd.patch"
           patch -p1 -d "$GITHUB_WORKSPACE/los/system/core" < "$GITHUB_WORKSPACE/los/device/advan/x1_mainline/patches/system-core-libsysutils-recovery.patch"
           patch -p1 -d "$GITHUB_WORKSPACE/los/system/unwinding" < "$GITHUB_WORKSPACE/los/device/advan/x1_mainline/patches/system-unwinding-demangle.patch"
+          patch -p1 -d "$GITHUB_WORKSPACE/los/hardware/interfaces" < "$GITHUB_WORKSPACE/los/device/advan/x1_mainline/patches/health-loop-properties-include.patch"
+          patch -p1 -d "$GITHUB_WORKSPACE/los/build/make" < "$GITHUB_WORKSPACE/los/device/advan/x1_mainline/patches/build-make-no-audiopreprocessing.patch"
 
           cd "$GITHUB_WORKSPACE/los"
           ./device/advan/x1_mainline/scripts/fetch-kernel.sh

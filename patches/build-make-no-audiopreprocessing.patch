@@ -1,0 +1,10 @@
+--- a/target/product/media_vendor.mk
++++ b/target/product/media_vendor.mk
+@@ -19,6 +19,3 @@
+ # if it definitely doesn't belong on wearables. Otherwise, choose
+ # base_vendor.mk.
+ $(call inherit-product, $(SRC_TARGET_DIR)/product/base_vendor.mk)
+-
+-# /vendor packages
+-PRODUCT_PACKAGES += \
+-    libaudiopreprocessing \

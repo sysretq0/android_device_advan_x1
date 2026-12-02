@@ -1,0 +1,10 @@
+--- a/health/utils/libhealthloop/HealthLoop.cpp
++++ b/health/utils/libhealthloop/HealthLoop.cpp
+@@ -25,6 +25,7 @@
+ #include <unistd.h>  // read()
+ 
+ #include <android-base/logging.h>
++#include <android-base/properties.h>
+ #include <batteryservice/BatteryService.h>
+ #include <cutils/klog.h>  // KLOG_*()
+ #include <cutils/uevent.h>
