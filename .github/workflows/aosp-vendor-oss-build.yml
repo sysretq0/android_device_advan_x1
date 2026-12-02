@@ -218,6 +218,13 @@ jobs:
           patch -p1 -d "$GITHUB_WORKSPACE/los/system/unwinding" \
             < "$GITHUB_WORKSPACE/los/device/advan/x1_mainline/patches/system-unwinding-demangle.patch"
 
+          # Keep only cuttlefish's swiftshader sepolicy and guest health HAL;
+          # unused cuttlefish guest HALs (like com.google.cf.rild.xml) panic
+          # Soong's GenerateBuildActions under ALLOW_MISSING_DEPENDENCIES=true.
+          CF="$GITHUB_WORKSPACE/los/device/google/cuttlefish"
+          rm -rf "$CF/host" "$CF/tests" "$CF/guest/services" "$CF/guest/commands" "$CF/guest/monitoring" "$CF/tools"
+          find "$CF/guest/hals" -mindepth 1 -maxdepth 1 ! -name health -exec rm -rf {} +
+
           # Stub any missing soong_namespace imports referenced by unused modules
           # in the partial tree (e.g. hardware/lineage/interfaces/power-libperfmgr
           # importing hardware/google/interfaces).
