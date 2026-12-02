@@ -237,6 +237,12 @@ jobs:
           patch -p1 -d "$GITHUB_WORKSPACE/los/hardware/interfaces" \
             < "$PATCHES/health-loop-properties-include.patch"
 
+          patch -p1 -d "$GITHUB_WORKSPACE/los/hardware/interfaces" \
+            < "$PATCHES/hardware-interfaces-audio-aidl-minimal.patch"
+
+          patch -p1 -d "$GITHUB_WORKSPACE/los/external/tinyalsa_new" \
+            < "$PATCHES/tinyalsa-new-no-ubsan-diag.patch"
+
           patch -p1 -d "$GITHUB_WORKSPACE/los/build/make" \
             < "$PATCHES/build-make-no-audiopreprocessing.patch"
 
@@ -276,7 +282,8 @@ jobs:
           export TARGET_HEALTH_HAL=default-aidl
           export TARGET_LIGHT_HAL=none
           export TARGET_USB_HAL=none
-          export TARGET_AUDIO_HAL=none
+          export TARGET_AUDIO_HAL=default-aidl
+          export TARGET_AUDIO_POLICY=none
           export TARGET_BLUETOOTH_HAL=none
           export TARGET_CAMERA_PROVIDER_HAL=none
           export TARGET_SENSORS_HAL=none

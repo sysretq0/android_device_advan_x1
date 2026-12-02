@@ -264,6 +264,7 @@
   <project path="external/libdivsufsort" name="platform/external/libdivsufsort" remote="aosp" />
   <project path="external/scrypt" name="platform/external/scrypt" remote="aosp" />
   <project path="external/speex" name="platform/external/speex" remote="aosp" />
+  <project path="external/tinyalsa_new" name="platform/external/tinyalsa_new" remote="aosp" />
   <project path="external/vixl" name="platform/external/vixl" remote="aosp" />
   <project path="external/dlmalloc" name="platform/external/dlmalloc" remote="aosp" />
   <project path="external/cpu_features" name="platform/external/cpu_features" remote="aosp" />

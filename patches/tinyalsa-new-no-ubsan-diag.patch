@@ -1,0 +1,13 @@
+--- a/Android.bp
++++ b/Android.bp
+@@ -57,10 +57,6 @@ cc_library {
+             sanitize: {
+                 integer_overflow: true,
+                 misc_undefined: ["bounds"],
+-                diag: {
+-                    integer_overflow: true,
+-                    misc_undefined: ["bounds"],
+-                },
+             },
+         },
+     },
