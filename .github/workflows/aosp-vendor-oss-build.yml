@@ -1,0 +1,313 @@
+name: Build AOSP / LineageOS 24 OSS Vendor (x1_mainline)
+
+on:
+  workflow_dispatch:
+    inputs:
+      kernel_tarball_url:
+        description: 'Optional URL to advan-x1-aosp-kernel.tar.xz (default: rolling ci-bringup release)'
+        required: false
+        default: ''
+      storage_mode:
+        description: 'fstab storage mode (twin = isolated twinmeta/twindata on slot _a)'
+        required: true
+        type: choice
+        default: 'twin'
+        options:
+          - twin
+          - pristine
+      graphics_mode:
+        description: 'OSS graphics stack (swiftshader = bringup default with system ANGLE; mesa = Mali-G57 Panfrost)'
+        required: true
+        type: choice
+        default: 'swiftshader'
+        options:
+          - swiftshader
+          - mesa
+      targets:
+        description: 'Make targets to build'
+        required: true
+        default: 'vendorimage vendor_dlkmimage'
+      use_ccache:
+        description: 'Enable aggressive ccache compiler cache'
+        required: true
+        type: boolean
+        default: true
+
+concurrency:
+  group: aosp-vendor-oss-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-vendor-oss:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    permissions:
+      contents: write
+      actions: write
+    env:
+      CLANG_VERSION: r614150
+      TOOLCHAIN_ROOT: ${{ github.workspace }}/toolchain
+
+    steps:
+      - name: Checkout device tree (for scripts)
+        uses: actions/checkout@v6
+
+      - name: Free disk space first (fastfree scorch, 45 GiB target)
+        timeout-minutes: 10
+        run: |
+          sudo python3 "$GITHUB_WORKSPACE/scripts/fastfree.py" scorch --target-gb 45
+
+      - name: Configure swap space (24 GiB)
+        uses: pierotofy/set-swap-space@master
+        with:
+          swap-size-gb: 24
+
+      - name: Install Android build dependencies & repo tool
+        timeout-minutes: 10
+        run: |
+          echo 'Acquire::ForceIPv4 "true";' | sudo tee /etc/apt/apt.conf.d/99force-ipv4
+          echo 'Acquire::http::Pipeline-Depth "0";' | sudo tee -a /etc/apt/apt.conf.d/99force-ipv4
+          if [ -f /etc/apt/apt-mirrors.txt ]; then
+            printf 'http://azure.archive.ubuntu.com/ubuntu\tpriority:1\nhttps://archive.ubuntu.com/ubuntu\tpriority:2\n' | sudo tee /etc/apt/apt-mirrors.txt
+          fi
+          sudo sed -i 's|mirror+file:/etc/apt/apt-mirrors.txt|http://azure.archive.ubuntu.com/ubuntu|g' /etc/apt/sources.list.d/ubuntu.sources 2>/dev/null || true
+          sudo sed -i 's|http://.*ec2.archive.ubuntu.com/ubuntu|http://azure.archive.ubuntu.com/ubuntu|g' /etc/apt/sources.list.d/* /etc/apt/sources.list /etc/apt/apt-mirrors.txt 2>/dev/null || true
+          sudo find /etc/apt/sources.list.d/ -type f ! -name "*ubuntu*" -delete 2>/dev/null || true
+
+          sudo apt-get -o Acquire::Retries="3" update -qq
+          DEBIAN_FRONTEND=noninteractive sudo apt-get -o Acquire::Retries="3" install -y --no-install-recommends \
+            ccache device-tree-compiler g++-multilib gcc-multilib git-lfs \
+            kmod lib32ncurses-dev lib32z1-dev libelf-dev libncurses-dev \
+            libxml2-utils lz4 meson ninja-build python-is-python3 \
+            python3-mako python3-yaml
+
+          mkdir -p "$HOME/bin"
+          curl -fsSL https://storage.googleapis.com/git-repo-downloads/repo -o "$HOME/bin/repo"
+          chmod +x "$HOME/bin/repo"
+          sudo ln -sf "$HOME/bin/repo" /usr/local/bin/repo
+          git config --global user.name "sysretq0"
+          git config --global user.email "324514544+sysretq0@users.noreply.github.com"
+          git config --global color.ui false
+
+      - name: Restore full Google Clang cache (with libc++)
+        id: clang-cache
+        uses: actions/cache/restore@v6
+        with:
+          path: toolchain/clang-${{ env.CLANG_VERSION }}
+          key: aosp-clang-${{ env.CLANG_VERSION }}-full-${{ runner.os }}
+
+      - name: Setup Google Clang (full, with libc++)
+        timeout-minutes: 10
+        run: |
+          TOOL_SCRIPT="$RUNNER_TEMP/setup-google-clang.sh"
+          curl -fsSL --retry 3 \
+            https://raw.githubusercontent.com/sysretq0/advan-x1-android-mainline/main/scripts/setup-google-clang.sh \
+            -o "$TOOL_SCRIPT"
+          chmod +x "$TOOL_SCRIPT"
+          CLANG_DIR="$("$TOOL_SCRIPT")"
+          echo "$CLANG_DIR/bin" >> "$GITHUB_PATH"
+          echo "CLANG_DIR=$CLANG_DIR" >> "$GITHUB_ENV"
+          "$CLANG_DIR/bin/clang" --version | head -n 2
+          test -f "$CLANG_DIR/android_libc++/platform/aarch64/lib/libc++_static.a" \
+            || { echo "FATAL: cached Clang is missing libc++_static.a"; exit 1; }
+
+      - name: Save full Google Clang cache
+        if: ${{ steps.clang-cache.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@v6
+        with:
+          path: toolchain/clang-${{ env.CLANG_VERSION }}
+          key: aosp-clang-${{ env.CLANG_VERSION }}-full-${{ runner.os }}
+
+      - name: Restore ccache (falls back to warm recovery ccache)
+        id: ccache-restore
+        if: ${{ inputs.use_ccache == true }}
+        uses: actions/cache/restore@v6
+        with:
+          path: ~/.cache/ccache
+          key: ccache-los24-vendor-${{ runner.os }}-${{ inputs.graphics_mode }}-${{ github.ref_name }}-${{ github.sha }}
+          restore-keys: |
+            ccache-los24-vendor-${{ runner.os }}-${{ inputs.graphics_mode }}-${{ github.ref_name }}-
+            ccache-los24-vendor-${{ runner.os }}-
+            ccache-los24-recovery-${{ runner.os }}-main-
+
+      - name: Configure ccache
+        run: |
+          if [ "${{ inputs.use_ccache }}" = "true" ]; then
+            mkdir -p ~/.cache/ccache
+            ccache --set-config=max_size=4.5G
+            ccache --set-config=compression=true
+            ccache --set-config=compression_level=6
+            ccache --set-config=base_dir="$GITHUB_WORKSPACE/los"
+            ccache --set-config=compiler_check="%compiler% --version"
+            ccache --set-config=sloppiness=time_macros,include_file_mtime,file_macro
+            ccache -z
+            echo "USE_CCACHE=1" >> "$GITHUB_ENV"
+            echo "CCACHE_EXEC=/usr/bin/ccache" >> "$GITHUB_ENV"
+            echo "CCACHE_DIR=$HOME/.cache/ccache" >> "$GITHUB_ENV"
+            echo "CCACHE_BASEDIR=$GITHUB_WORKSPACE/los" >> "$GITHUB_ENV"
+            echo "CCACHE_NOHASHDIR=true" >> "$GITHUB_ENV"
+            ccache -s
+          fi
+
+      - name: Sync x1_mainline OSS vendor tree
+        run: |
+          mkdir -p "$GITHUB_WORKSPACE/los/.repo/local_manifests"
+          cd "$GITHUB_WORKSPACE/los"
+
+          timeout 300 repo init --depth=1 --partial-clone --clone-filter=blob:none \
+            -u https://github.com/sysretq0/android_device_advan_x1.git \
+            -m local_manifests/vendor_oss.xml -b main
+
+          timeout 900 repo sync -c --no-tags --no-clone-bundle -j"$(nproc)"
+          df -h
+
+      - name: Point libc++_static at the cached Google Clang
+        run: |
+          python3 - <<'PY'
+          import os, shutil
+
+          top = os.path.join(os.environ["GITHUB_WORKSPACE"], "los")
+          src = os.path.join(top, "device/advan/x1_mainline/clang_overlay")
+          dst = os.path.join(top, "prebuilts/clang/host/linux-x86")
+          os.makedirs(os.path.join(dst, "soong"), exist_ok=True)
+          for name, target in (
+              ("Android.bp.in", "Android.bp"),
+              ("soong/Android.bp.in", "soong/Android.bp"),
+              ("soong/clangprebuilts.go", "soong/clangprebuilts.go"),
+          ):
+              shutil.copyfile(os.path.join(src, name), os.path.join(dst, target))
+          link = os.path.join(dst, "clang-" + os.environ["CLANG_VERSION"])
+          if os.path.lexists(link):
+              os.unlink(link)
+          os.symlink(os.environ["CLANG_DIR"], link)
+          assert os.path.isfile(os.path.join(
+              link, "android_libc++/platform/aarch64/lib/libc++_static.a"))
+          print("libc++ overlay ready:", link)
+          PY
+          echo "LLVM_PREBUILTS_VERSION=clang-${{ env.CLANG_VERSION }}" >> "$GITHUB_ENV"
+
+      - name: Provide CFI blocklist stub
+        run: |
+          mkdir -p "$GITHUB_WORKSPACE/los/external/compiler-rt/lib/cfi"
+          cat > "$GITHUB_WORKSPACE/los/external/compiler-rt/lib/cfi/cfi_blocklist.txt" <<'EOF'
+          # Minimal CFI blocklist for the reduced OSS vendor tree.
+          EOF
+
+      - name: Select fstab source for storage mode
+        run: |
+          BP="$GITHUB_WORKSPACE/los/device/advan/x1_mainline/configs/fstab/Android.bp"
+          if [ "${{ inputs.storage_mode }}" = "pristine" ]; then
+            sed -i 's|src: "fstab.mt6789.twin"|src: "fstab.mt6789"|' "$BP"
+          fi
+          grep -n 'src:' "$BP"
+
+      - name: Apply minimal-tree compatibility patches
+        run: |
+          cd "$GITHUB_WORKSPACE/los/system/sepolicy"
+          git apply "$GITHUB_WORKSPACE/los/device/advan/x1_mainline/patches/sepolicy-non-fuzz.patch"
+
+          patch -p1 -d "$GITHUB_WORKSPACE/los" \
+            < "$GITHUB_WORKSPACE/los/device/advan/x1_mainline/patches/no-errorprone.patch"
+
+          patch -p1 -d "$GITHUB_WORKSPACE/los/vendor/lineage" \
+            < "$GITHUB_WORKSPACE/los/device/advan/x1_mainline/patches/vendor-lineage-no-zstd.patch"
+
+          patch -p1 -d "$GITHUB_WORKSPACE/los/system/core" \
+            < "$GITHUB_WORKSPACE/los/device/advan/x1_mainline/patches/system-core-libsysutils-recovery.patch"
+
+          patch -p1 -d "$GITHUB_WORKSPACE/los/system/unwinding" \
+            < "$GITHUB_WORKSPACE/los/device/advan/x1_mainline/patches/system-unwinding-demangle.patch"
+
+      - name: Stage prebuilt Stage kernel from ci-bringup
+        env:
+          KERNEL_RELEASE_URL: ${{ inputs.kernel_tarball_url }}
+        run: |
+          cd "$GITHUB_WORKSPACE/los"
+          if [ -z "${KERNEL_RELEASE_URL:-}" ]; then
+            unset KERNEL_RELEASE_URL
+          fi
+          ./device/advan/x1_mainline/scripts/fetch-kernel.sh
+
+      - name: Build LineageOS 24 / AOSP 17 OSS Vendor Images
+        id: compile-vendor
+        run: |
+          cd "$GITHUB_WORKSPACE/los"
+          TWIN=true
+          if [ "${{ inputs.storage_mode }}" = "pristine" ]; then
+            TWIN=false
+          fi
+          set +u
+          source build/envsetup.sh
+          source vendor/lineage/vars/aosp_target_release
+
+          export TARGET_ADVAN_X1_TWIN_STORAGE="$TWIN"
+          export TARGET_GRAPHICS="${{ inputs.graphics_mode }}"
+          # Stage 6a lean OSS vendor HAL profile: keep display/GPU, input,
+          # vibrator, backlight, USB/ADB, health, boot, power, keymint/gatekeeper;
+          # defer Stages 6b-6e HALs (audio, BT, camera, sensors, Wi-Fi).
+          export TARGET_AUDIO_HAL=none
+          export TARGET_BLUETOOTH_HAL=none
+          export TARGET_CAMERA_PROVIDER_HAL=none
+          export TARGET_SENSORS_HAL=none
+          export TARGET_HOSTAPD_AND_WPA_SUPPLICANT_FORM=none
+          export TARGET_ENABLE_FBKEYBOARD=false
+          export TARGET_KEYMINT_HAL_DEFAULT_INSIDE_APEX=false
+          if [ "${{ inputs.graphics_mode }}" = "mesa" ]; then
+            export BOARD_MESA3D_GALLIUM_DRIVERS=panfrost
+          fi
+
+          lunch "lineage_x1_mainline-${aosp_target_release}-userdebug"
+          m -k ALLOW_MISSING_DEPENDENCIES=true ${{ inputs.targets }}
+          if [ "${{ inputs.use_ccache }}" = "true" ]; then
+            ccache -s
+          fi
+          df -h
+
+      - name: Save ccache
+        if: ${{ (steps.compile-vendor.outcome == 'success' || steps.compile-vendor.outcome == 'failure') && inputs.use_ccache == true && steps.ccache-restore.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@v6
+        with:
+          path: ~/.cache/ccache
+          key: ccache-los24-vendor-${{ runner.os }}-${{ inputs.graphics_mode }}-${{ github.ref_name }}-${{ github.sha }}
+
+      - name: Package & verify OSS vendor images
+        run: |
+          OUT="$GITHUB_WORKSPACE/los/out/target/product/x1_mainline"
+          PKG="$GITHUB_WORKSPACE/out"
+          mkdir -p "$PKG"
+          ls -lh "$OUT"/*.img || true
+          for img in vendor.img vendor_dlkm.img boot.img vendor_boot.img; do
+            [ -f "$OUT/$img" ] && cp -f "$OUT/$img" "$PKG/"
+          done
+          [ -f "$PKG/vendor.img" ]
+          VSIZE=$(stat -c%s "$PKG/vendor.img")
+          echo "vendor.img size: $VSIZE bytes"
+          test "$VSIZE" -gt 10485760 || { echo "FATAL: vendor.img unexpectedly small ($VSIZE B)"; exit 1; }
+          cd "$PKG"
+          sha256sum *.img > sha256sums.txt
+          cat sha256sums.txt
+          XZ_OPT="-6 -T0" tar -cJf "$GITHUB_WORKSPACE/aosp-vendor-oss-x1_mainline.tar.xz" *.img sha256sums.txt
+          ls -lh "$GITHUB_WORKSPACE/aosp-vendor-oss-x1_mainline.tar.xz"
+
+      - name: Upload OSS Vendor artifact
+        uses: actions/upload-artifact@v6
+        with:
+          name: aosp-vendor-oss-x1_mainline
+          path: aosp-vendor-oss-x1_mainline.tar.xz
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Publish rolling ci-vendor-oss release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ci-vendor-oss
+          name: AOSP / LineageOS 24 OSS Vendor (x1_mainline rolling)
+          prerelease: true
+          make_latest: false
+          files: |
+            aosp-vendor-oss-x1_mainline.tar.xz
+            out/vendor.img
+            out/vendor_dlkm.img
+            out/sha256sums.txt
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
