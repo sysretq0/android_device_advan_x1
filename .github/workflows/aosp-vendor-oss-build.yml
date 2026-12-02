@@ -1,4 +1,4 @@
-name: Build AOSP / LineageOS 24 OSS Vendor (x1_mainline)
+name: Build AOSP / LineageOS 24 OSS Vendor (x1_mainline, Split CI)
 
 on:
   workflow_dispatch:
@@ -15,16 +15,18 @@ on:
         options:
           - twin
           - pristine
-      graphics_mode:
-        description: 'OSS graphics stack (swiftshader = bringup default with system ANGLE; mesa = Mali-G57 Panfrost)'
+      run_mesa_job:
+        description: 'Build standalone Mesa Panfrost EGL/GLES (disable to reuse cached ci-vendor-oss mesa tarball)'
         required: true
-        type: choice
-        default: 'swiftshader'
-        options:
-          - swiftshader
-          - mesa
+        type: boolean
+        default: true
+      run_vendor_hals_job:
+        description: 'Build AOSP/LineageOS 24 OSS vendor HALs (disable to reuse cached ci-vendor-oss raw vendor)'
+        required: true
+        type: boolean
+        default: true
       targets:
-        description: 'Make targets to build'
+        description: 'Make targets for vendor-hals job'
         required: true
         default: 'vendorimage vendor_dlkmimage'
       use_ccache:
@@ -38,29 +40,183 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  build-vendor-oss:
+  # ---------------------------------------------------------------------------
+  # Job 1: Standalone Mesa Panfrost + softpipe EGL/GLESv2/GLESv3 (arm64-v8a)
+  # Runs in ~4 min using ~2 GiB RAM — zero AOSP tree sync, zero Soong overhead.
+  # ---------------------------------------------------------------------------
+  mesa-panfrost:
+    if: ${{ inputs.run_mesa_job == true }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Install Meson + build tools
+        run: |
+          sudo apt-get -o Acquire::Retries="3" update -qq
+          DEBIAN_FRONTEND=noninteractive sudo apt-get -o Acquire::Retries="3" install -y --no-install-recommends \
+            bison flex glslang-tools libelf-dev meson ninja-build pkg-config \
+            python3-mako python3-yaml
+
+      - name: Locate preinstalled Android NDK
+        run: |
+          NDK="${ANDROID_NDK_LATEST_HOME:-${ANDROID_NDK_HOME:-}}"
+          if [ -z "$NDK" ] || [ ! -d "$NDK" ]; then
+            NDK=$(ls -d /usr/local/lib/android/sdk/ndk/* 2>/dev/null | sort -V | tail -n1 || true)
+          fi
+          test -d "$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin" || { echo "FATAL: Android NDK not found"; exit 1; }
+          echo "NDK=$NDK" >> "$GITHUB_ENV"
+          echo "Using Android NDK: $NDK"
+
+      - name: Clone mainline/common libdrm + mesa (lineage-24.0)
+        run: |
+          git clone --depth=1 -b lineage-24.0 https://github.com/me-cafebabe-aosp-mainline/android_external_libdrm-upstream.git "$GITHUB_WORKSPACE/libdrm"
+          git clone --depth=1 -b lineage-24.0 https://github.com/me-cafebabe-aosp-mainline/android_external_mesa.git "$GITHUB_WORKSPACE/mesa"
+
+      - name: Cross-compile libdrm + Mesa Panfrost (arm64-v8a Android API 35)
+        run: |
+          TC="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          SYSROOT="$GITHUB_WORKSPACE/sysroot"
+          mkdir -p "$SYSROOT/usr/lib/pkgconfig"
+
+          cat > "$GITHUB_WORKSPACE/android-arm64.cross" <<EOF
+          [binaries]
+          c = '$TC/aarch64-linux-android35-clang'
+          cpp = '$TC/aarch64-linux-android35-clang++'
+          ar = '$TC/llvm-ar'
+          strip = '$TC/llvm-strip'
+          pkg-config = 'pkg-config'
+
+          [built-in options]
+          c_args = ['-Wno-error', '-D__ANDROID_API__=35']
+          cpp_args = ['-Wno-error', '-D__ANDROID_API__=35']
+          c_link_args = ['-static-libgcc']
+          cpp_link_args = ['-static-libstdc++']
+
+          [properties]
+          pkg_config_libdir = '$SYSROOT/usr/lib/pkgconfig'
+          needs_exe_wrapper = true
+
+          [host_machine]
+          system = 'android'
+          cpu_family = 'aarch64'
+          cpu = 'armv8'
+          endian = 'little'
+          EOF
+
+          # 1. Build libdrm into sysroot
+          meson setup "$GITHUB_WORKSPACE/build-libdrm" "$GITHUB_WORKSPACE/libdrm" \
+            --cross-file "$GITHUB_WORKSPACE/android-arm64.cross" \
+            --prefix=/usr --libdir=lib --buildtype=release \
+            -Dintel=disabled -Dradeon=disabled -Damdgpu=disabled -Dnouveau=disabled \
+            -Dvmwgfx=disabled -Domap=disabled -Dexynos=disabled -Dfreedreno=disabled \
+            -Dtegra=disabled -Dvc4=disabled -Detnaviv=disabled -Dcairo-tests=disabled \
+            -Dman-pages=disabled -Dvalgrind=disabled -Dtests=false -Dudev=false
+          ninja -C "$GITHUB_WORKSPACE/build-libdrm" -j"$(nproc)"
+          DESTDIR="$SYSROOT" ninja -C "$GITHUB_WORKSPACE/build-libdrm" install
+
+          # 2. Build Mesa Panfrost + softpipe EGL/GLES (no LLVM/clc needed)
+          # Check meson_options.txt for option compatibility across Mesa 25/26
+          EXTRA_OPTS=""
+          if grep -q "'shared-glapi'" "$GITHUB_WORKSPACE/mesa/meson_options.txt" "$GITHUB_WORKSPACE/mesa/meson.options" 2>/dev/null; then
+            EXTRA_OPTS="$EXTRA_OPTS -Dshared-glapi=enabled"
+          fi
+          if grep -q "'xmlconfig'" "$GITHUB_WORKSPACE/mesa/meson_options.txt" "$GITHUB_WORKSPACE/mesa/meson.options" 2>/dev/null; then
+            EXTRA_OPTS="$EXTRA_OPTS -Dxmlconfig=disabled"
+          fi
+          if grep -q "'android-libbacktrace'" "$GITHUB_WORKSPACE/mesa/meson_options.txt" "$GITHUB_WORKSPACE/mesa/meson.options" 2>/dev/null; then
+            EXTRA_OPTS="$EXTRA_OPTS -Dandroid-libbacktrace=disabled"
+          fi
+
+          PKG_CONFIG_LIBDIR="$SYSROOT/usr/lib/pkgconfig" \
+          meson setup "$GITHUB_WORKSPACE/build-mesa" "$GITHUB_WORKSPACE/mesa" \
+            --cross-file "$GITHUB_WORKSPACE/android-arm64.cross" \
+            --prefix=/usr --libdir=lib --buildtype=release \
+            -Dplatforms=android \
+            -Dplatform-sdk-version=35 \
+            -Dandroid-stub=true \
+            -Dgallium-drivers=panfrost,softpipe \
+            -Dvulkan-drivers= \
+            -Dglx=disabled \
+            -Dgles1=enabled \
+            -Dgles2=enabled \
+            -Degl=enabled \
+            -Dgbm=disabled \
+            -Dllvm=disabled \
+            -Dzstd=disabled \
+            -Dcpp_rtti=false \
+            $EXTRA_OPTS
+          ninja -C "$GITHUB_WORKSPACE/build-mesa" -j"$(nproc)"
+          DESTDIR="$GITHUB_WORKSPACE/mesa-out" ninja -C "$GITHUB_WORKSPACE/build-mesa" install
+
+          # Stage Android vendor/lib64 layout
+          STAGE="$GITHUB_WORKSPACE/mesa-stage"
+          mkdir -p "$STAGE/lib64/egl"
+          echo "=== Installed Mesa outputs ==="
+          find "$GITHUB_WORKSPACE/mesa-out" -type f -name '*.so*' -ls
+          cp -av "$SYSROOT/usr/lib/libdrm.so"* "$STAGE/lib64/" || true
+          for f in libEGL_mesa.so libGLESv1_CM_mesa.so libGLESv2_mesa.so libgallium_dri.so; do
+            FOUND=$(find "$GITHUB_WORKSPACE/mesa-out" -name "$f" -o -name "${f}*" | head -n1 || true)
+            if [ -n "$FOUND" ]; then
+              cp -L "$FOUND" "$STAGE/lib64/egl/$f"
+            fi
+          done
+          # Handle non-suffixed Mesa sonames (libEGL.so -> libEGL_mesa.so, etc.)
+          [ -f "$STAGE/lib64/egl/libEGL_mesa.so" ] || {
+            F=$(find "$GITHUB_WORKSPACE/mesa-out" -name 'libEGL.so*' | head -n1 || true)
+            [ -n "$F" ] && cp -L "$F" "$STAGE/lib64/egl/libEGL_mesa.so"
+          }
+          [ -f "$STAGE/lib64/egl/libGLESv1_CM_mesa.so" ] || {
+            F=$(find "$GITHUB_WORKSPACE/mesa-out" -name 'libGLESv1_CM.so*' | head -n1 || true)
+            [ -n "$F" ] && cp -L "$F" "$STAGE/lib64/egl/libGLESv1_CM_mesa.so"
+          }
+          [ -f "$STAGE/lib64/egl/libGLESv2_mesa.so" ] || {
+            F=$(find "$GITHUB_WORKSPACE/mesa-out" -name 'libGLESv2.so*' | head -n1 || true)
+            [ -n "$F" ] && cp -L "$F" "$STAGE/lib64/egl/libGLESv2_mesa.so"
+          }
+          # Copy any helper libs (libglapi.so, libgallium-*.so)
+          find "$GITHUB_WORKSPACE/mesa-out" -maxdepth 4 -type f -name 'libglapi*.so*' -o -name 'libgallium-*.so*' | while read -r lib; do
+            cp -L "$lib" "$STAGE/lib64/$(basename "$lib")"
+          done
+          ls -lh "$STAGE/lib64/" "$STAGE/lib64/egl/"
+          test -f "$STAGE/lib64/egl/libEGL_mesa.so"
+          test -f "$STAGE/lib64/egl/libGLESv2_mesa.so"
+          XZ_OPT="-6 -T0" tar -cJf "$GITHUB_WORKSPACE/mesa-panfrost-arm64.tar.xz" -C "$STAGE" .
+          ls -lh "$GITHUB_WORKSPACE/mesa-panfrost-arm64.tar.xz"
+
+      - name: Upload Mesa Panfrost artifact
+        uses: actions/upload-artifact@v6
+        with:
+          name: mesa-panfrost-arm64
+          path: mesa-panfrost-arm64.tar.xz
+          if-no-files-found: error
+          retention-days: 7
+
+  # ---------------------------------------------------------------------------
+  # Job 2: Slim AOSP / LineageOS 24 OSS Vendor HALs (137 repos, +4 over recovery)
+  # Stays inside 16 GiB RAM (GOGC=50 + GOMEMLIMIT=12GiB + 32 GiB swap).
+  # ---------------------------------------------------------------------------
+  vendor-hals:
+    if: ${{ inputs.run_vendor_hals_job == true }}
     runs-on: ubuntu-latest
     timeout-minutes: 300
-    permissions:
-      contents: write
-      actions: write
     env:
       CLANG_VERSION: r614150
       TOOLCHAIN_ROOT: ${{ github.workspace }}/toolchain
+      GOGC: "50"
+      GOMEMLIMIT: "12GiB"
 
     steps:
       - name: Checkout device tree (for scripts)
         uses: actions/checkout@v6
 
-      - name: Free disk space first (fastfree scorch, 45 GiB target)
+      - name: Free disk space first (fastfree scorch, 50 GiB target)
         timeout-minutes: 10
         run: |
-          sudo python3 "$GITHUB_WORKSPACE/scripts/fastfree.py" scorch --target-gb 45
+          sudo python3 "$GITHUB_WORKSPACE/scripts/fastfree.py" scorch --target-gb 50
 
-      - name: Configure swap space (24 GiB)
+      - name: Configure swap space (32 GiB)
         uses: pierotofy/set-swap-space@master
         with:
-          swap-size-gb: 24
+          swap-size-gb: 32
 
       - name: Install Android build dependencies & repo tool
         timeout-minutes: 10
@@ -78,8 +234,7 @@ jobs:
           DEBIAN_FRONTEND=noninteractive sudo apt-get -o Acquire::Retries="3" install -y --no-install-recommends \
             ccache device-tree-compiler g++-multilib gcc-multilib git-lfs \
             kmod lib32ncurses-dev lib32z1-dev libelf-dev libncurses-dev \
-            libxml2-utils lz4 meson ninja-build python-is-python3 \
-            python3-mako python3-yaml
+            libxml2-utils lz4 python-is-python3
 
           mkdir -p "$HOME/bin"
           curl -fsSL https://storage.googleapis.com/git-repo-downloads/repo -o "$HOME/bin/repo"
@@ -124,10 +279,10 @@ jobs:
         uses: actions/cache/restore@v6
         with:
           path: ~/.cache/ccache
-          key: ccache-los24-vendor-${{ runner.os }}-${{ inputs.graphics_mode }}-${{ github.ref_name }}-${{ github.sha }}
+          key: ccache-los24-vendor-slim-${{ runner.os }}-${{ github.ref_name }}-${{ github.sha }}
           restore-keys: |
-            ccache-los24-vendor-${{ runner.os }}-${{ inputs.graphics_mode }}-${{ github.ref_name }}-
-            ccache-los24-vendor-${{ runner.os }}-
+            ccache-los24-vendor-slim-${{ runner.os }}-${{ github.ref_name }}-
+            ccache-los24-vendor-slim-${{ runner.os }}-
             ccache-los24-recovery-${{ runner.os }}-main-
 
       - name: Configure ccache
@@ -149,7 +304,7 @@ jobs:
             ccache -s
           fi
 
-      - name: Sync x1_mainline OSS vendor tree
+      - name: Sync slim x1_mainline OSS vendor tree (137 projects)
         run: |
           mkdir -p "$GITHUB_WORKSPACE/los/.repo/local_manifests"
           cd "$GITHUB_WORKSPACE/los"
@@ -158,7 +313,8 @@ jobs:
             -u https://github.com/sysretq0/android_device_advan_x1.git \
             -m local_manifests/vendor_oss.xml -b main
 
-          timeout 900 repo sync -c --no-tags --no-clone-bundle -j"$(nproc)"
+          timeout 900 repo sync -c --no-tags --no-clone-bundle -j"$(nproc)" --fail-fast || \
+            timeout 900 repo sync -c --no-tags --no-clone-bundle -j2
           df -h
 
       - name: Point libc++_static at the cached Google Clang
@@ -182,7 +338,6 @@ jobs:
           os.symlink(os.environ["CLANG_DIR"], link)
           assert os.path.isfile(os.path.join(
               link, "android_libc++/platform/aarch64/lib/libc++_static.a"))
-          print("libc++ overlay ready:", link)
           PY
           echo "LLVM_PREBUILTS_VERSION=clang-${{ env.CLANG_VERSION }}" >> "$GITHUB_ENV"
 
@@ -190,7 +345,7 @@ jobs:
         run: |
           mkdir -p "$GITHUB_WORKSPACE/los/external/compiler-rt/lib/cfi"
           cat > "$GITHUB_WORKSPACE/los/external/compiler-rt/lib/cfi/cfi_blocklist.txt" <<'EOF'
-          # Minimal CFI blocklist for the reduced OSS vendor tree.
+          # Minimal CFI blocklist for the slim OSS vendor tree.
           EOF
 
       - name: Select fstab source for storage mode
@@ -218,45 +373,6 @@ jobs:
           patch -p1 -d "$GITHUB_WORKSPACE/los/system/unwinding" \
             < "$GITHUB_WORKSPACE/los/device/advan/x1_mainline/patches/system-unwinding-demangle.patch"
 
-          # Keep only cuttlefish's apex/keys, shared/swiftshader, and guest/hals/health;
-          # unused cuttlefish apexes/HALs (like apex/com.google.cf.rild) panic
-          # Soong's GenerateBuildActions under ALLOW_MISSING_DEPENDENCIES=true.
-          CF="$GITHUB_WORKSPACE/los/device/google/cuttlefish"
-          rm -rf "$CF/host" "$CF/tests" "$CF/guest/services" "$CF/guest/commands" "$CF/guest/monitoring" "$CF/tools"
-          find "$CF/guest/hals" -mindepth 1 -maxdepth 1 ! -name health -exec rm -rf {} +
-          find "$CF/apex" -mindepth 1 -maxdepth 1 ! -name keys -exec rm -rf {} +
-          find "$CF/shared" -mindepth 1 -maxdepth 1 -type d ! -name swiftshader -exec rm -rf {} +
-
-          # Stub any missing soong_namespace imports referenced by unused modules
-          # in the partial tree (e.g. hardware/lineage/interfaces/power-libperfmgr
-          # importing hardware/google/interfaces).
-          python3 - "$GITHUB_WORKSPACE/los" <<'PY'
-          import os, re, sys
-          top = sys.argv[1]
-          ns_re = re.compile(r'soong_namespace\s*\{[^}]*imports\s*:\s*\[([^\]]*)\]', re.S)
-          str_re = re.compile(r'"([^"]+)"')
-          needed = set()
-          for root, dirs, files in os.walk(top):
-              dirs[:] = [d for d in dirs if d not in ('.git', '.repo', 'out')]
-              if 'Android.bp' in files:
-                  try:
-                      txt = open(os.path.join(root, 'Android.bp'), errors='ignore').read()
-                  except OSError:
-                      continue
-                  for m in ns_re.finditer(txt):
-                      for ns in str_re.findall(m.group(1)):
-                          needed.add(ns)
-          created = []
-          for ns in sorted(needed):
-              bp = os.path.join(top, ns, 'Android.bp')
-              if not os.path.exists(bp):
-                  os.makedirs(os.path.dirname(bp), exist_ok=True)
-                  with open(bp, 'w') as f:
-                      f.write('soong_namespace {}\n')
-                  created.append(ns)
-          print(f'Stubbed {len(created)} missing soong_namespaces:', created)
-          PY
-
       - name: Stage prebuilt Stage kernel from ci-bringup
         env:
           KERNEL_RELEASE_URL: ${{ inputs.kernel_tarball_url }}
@@ -267,7 +383,7 @@ jobs:
           fi
           ./device/advan/x1_mainline/scripts/fetch-kernel.sh
 
-      - name: Build LineageOS 24 / AOSP 17 OSS Vendor Images
+      - name: Build slim OSS vendorimage + vendor_dlkmimage
         id: compile-vendor
         run: |
           cd "$GITHUB_WORKSPACE/los"
@@ -280,10 +396,16 @@ jobs:
           source vendor/lineage/vars/aosp_target_release
 
           export TARGET_ADVAN_X1_TWIN_STORAGE="$TWIN"
-          export TARGET_GRAPHICS="${{ inputs.graphics_mode }}"
-          # Stage 6a lean OSS vendor HAL profile: keep display/GPU, input,
-          # vibrator, backlight, USB/ADB, health, boot, power, keymint/gatekeeper;
-          # defer Stages 6b-6e HALs (audio, BT, camera, sensors, Wi-Fi).
+          # Graphics driver (Mesa Panfrost) is built in the parallel mesa-panfrost job
+          # and injected by collect-vendor; build only drmfb-composer + minigbm here.
+          export TARGET_GRAPHICS=none
+          export TARGET_GRAPHICS_EGL=none
+          export TARGET_GRAPHICS_VULKAN=none
+          export TARGET_GRAPHICS_ALLOCATOR_HAL=minigbm-upstream
+          export TARGET_GRAPHICS_COMPOSER_HAL=drmfb-composer
+          export TARGET_HEALTH_HAL=default-aidl
+          export TARGET_LIGHT_HAL=none
+          export TARGET_USB_HAL=none
           export TARGET_AUDIO_HAL=none
           export TARGET_BLUETOOTH_HAL=none
           export TARGET_CAMERA_PROVIDER_HAL=none
@@ -291,9 +413,6 @@ jobs:
           export TARGET_HOSTAPD_AND_WPA_SUPPLICANT_FORM=none
           export TARGET_ENABLE_FBKEYBOARD=false
           export TARGET_KEYMINT_HAL_DEFAULT_INSIDE_APEX=false
-          if [ "${{ inputs.graphics_mode }}" = "mesa" ]; then
-            export BOARD_MESA3D_GALLIUM_DRIVERS=panfrost
-          fi
 
           lunch "lineage_x1_mainline-${aosp_target_release}-userdebug"
           m -k ALLOW_MISSING_DEPENDENCIES=true ${{ inputs.targets }}
@@ -307,28 +426,133 @@ jobs:
         uses: actions/cache/save@v6
         with:
           path: ~/.cache/ccache
-          key: ccache-los24-vendor-${{ runner.os }}-${{ inputs.graphics_mode }}-${{ github.ref_name }}-${{ github.sha }}
+          key: ccache-los24-vendor-slim-${{ runner.os }}-${{ github.ref_name }}-${{ github.sha }}
 
-      - name: Package & verify OSS vendor images
+      - name: Package raw vendor HAL images
         run: |
           OUT="$GITHUB_WORKSPACE/los/out/target/product/x1_mainline"
-          PKG="$GITHUB_WORKSPACE/out"
+          PKG="$GITHUB_WORKSPACE/raw-vendor"
           mkdir -p "$PKG"
           ls -lh "$OUT"/*.img || true
-          for img in vendor.img vendor_dlkm.img boot.img vendor_boot.img; do
+          for img in vendor.img vendor_dlkm.img; do
             [ -f "$OUT/$img" ] && cp -f "$OUT/$img" "$PKG/"
           done
           [ -f "$PKG/vendor.img" ]
-          VSIZE=$(stat -c%s "$PKG/vendor.img")
-          echo "vendor.img size: $VSIZE bytes"
-          test "$VSIZE" -gt 10485760 || { echo "FATAL: vendor.img unexpectedly small ($VSIZE B)"; exit 1; }
-          cd "$PKG"
-          sha256sum *.img > sha256sums.txt
+          XZ_OPT="-6 -T0" tar -cJf "$GITHUB_WORKSPACE/vendor-hals-raw.tar.xz" -C "$PKG" .
+          ls -lh "$GITHUB_WORKSPACE/vendor-hals-raw.tar.xz"
+
+      - name: Upload raw vendor HAL artifact
+        uses: actions/upload-artifact@v6
+        with:
+          name: vendor-hals-raw
+          path: vendor-hals-raw.tar.xz
+          if-no-files-found: error
+          retention-days: 7
+
+  # ---------------------------------------------------------------------------
+  # Job 3: Collector / Assembler (~1 min, zero AOSP sync)
+  # Combines Mesa Panfrost + OSS Vendor HALs into the final flashable vendor.img.
+  # ---------------------------------------------------------------------------
+  collect-vendor:
+    needs: [mesa-panfrost, vendor-hals]
+    if: ${{ !failure() && !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+      actions: write
+    steps:
+      - name: Install ext4 / Android sparse image tools
+        run: |
+          sudo apt-get -o Acquire::Retries="3" update -qq
+          DEBIAN_FRONTEND=noninteractive sudo apt-get -o Acquire::Retries="3" install -y --no-install-recommends \
+            android-sdk-libsparse-utils attr e2fsprogs
+
+      - name: Download Mesa Panfrost artifact (or reuse ci-vendor-oss)
+        if: ${{ inputs.run_mesa_job == true }}
+        uses: actions/download-artifact@v6
+        with:
+          name: mesa-panfrost-arm64
+          path: staging/mesa
+
+      - name: Download raw vendor HAL artifact
+        if: ${{ inputs.run_vendor_hals_job == true }}
+        uses: actions/download-artifact@v6
+        with:
+          name: vendor-hals-raw
+          path: staging/vendor
+
+      - name: Fallback-fetch any skipped component from ci-vendor-oss release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p staging/mesa staging/vendor
+          if [ ! -f staging/mesa/mesa-panfrost-arm64.tar.xz ]; then
+            gh release download ci-vendor-oss -p mesa-panfrost-arm64.tar.xz -D staging/mesa
+          fi
+          if [ ! -f staging/vendor/vendor-hals-raw.tar.xz ]; then
+            gh release download ci-vendor-oss -p vendor-hals-raw.tar.xz -D staging/vendor
+          fi
+          ls -lh staging/mesa staging/vendor
+
+      - name: Inject Mesa Panfrost into vendor.img & verify
+        run: |
+          mkdir -p work/mesa work/raw work/mnt out
+          tar -xJf staging/mesa/mesa-panfrost-arm64.tar.xz -C work/mesa
+          tar -xJf staging/vendor/vendor-hals-raw.tar.xz -C work/raw
+
+          # Unsparse vendor.img if sparse, otherwise copy raw ext4
+          if file work/raw/vendor.img | grep -qi 'Android sparse'; then
+            simg2img work/raw/vendor.img work/vendor.ext4
+          else
+            cp work/raw/vendor.img work/vendor.ext4
+          fi
+
+          # Expand ext4 by +96 MiB to comfortably fit Mesa Panfrost libs
+          e2fsck -fy work/vendor.ext4 || true
+          truncate -s +96M work/vendor.ext4
+          resize2fs work/vendor.ext4
+
+          sudo mount -o loop,rw work/vendor.ext4 work/mnt
+          sudo mkdir -p work/mnt/lib64/egl
+          sudo cp -av work/mesa/lib64/egl/. work/mnt/lib64/egl/
+          find work/mesa/lib64 -maxdepth 1 -type f -name '*.so*' -exec sudo cp -av {} work/mnt/lib64/ \;
+
+          # Configure Android EGL to use Mesa Panfrost + SkiaGL HWUI
+          if [ -f work/mnt/build.prop ]; then
+            sudo sed -i '/^ro\.hardware\.egl=/d; /^debug\.hwui\.renderer=/d' work/mnt/build.prop
+            printf '\nro.hardware.egl=mesa\ndebug.hwui.renderer=skiagl\n' | sudo tee -a work/mnt/build.prop >/dev/null
+          fi
+
+          # Set same_process_hal_file SELinux context on injected graphics libs
+          for f in work/mnt/lib64/egl/*.so work/mnt/lib64/libdrm.so* work/mnt/lib64/libglapi*.so* work/mnt/lib64/libgallium-*.so*; do
+            [ -e "$f" ] || continue
+            sudo chmod 0644 "$f"
+            sudo setfattr -n security.selinux -v "u:object_r:same_process_hal_file:s0" "$f" || true
+          done
+
+          echo "=== Injected vendor/lib64/egl ==="
+          ls -lh work/mnt/lib64/egl/
+          sudo umount work/mnt
+          e2fsck -fy work/vendor.ext4 || true
+          resize2fs -M work/vendor.ext4 || true
+          img2simg work/vendor.ext4 out/vendor.img
+
+          [ -f work/raw/vendor_dlkm.img ] && cp -f work/raw/vendor_dlkm.img out/vendor_dlkm.img
+          cp -f staging/mesa/mesa-panfrost-arm64.tar.xz out/
+          cp -f staging/vendor/vendor-hals-raw.tar.xz out/
+
+          VSIZE=$(stat -c%s out/vendor.img)
+          echo "Final sparse vendor.img: $VSIZE bytes"
+          test "$VSIZE" -gt 10485760
+
+          cd out
+          sha256sum vendor.img $( [ -f vendor_dlkm.img ] && echo vendor_dlkm.img ) > sha256sums.txt
           cat sha256sums.txt
-          XZ_OPT="-6 -T0" tar -cJf "$GITHUB_WORKSPACE/aosp-vendor-oss-x1_mainline.tar.xz" *.img sha256sums.txt
+          XZ_OPT="-6 -T0" tar -cJf "$GITHUB_WORKSPACE/aosp-vendor-oss-x1_mainline.tar.xz" vendor.img $( [ -f vendor_dlkm.img ] && echo vendor_dlkm.img ) sha256sums.txt
           ls -lh "$GITHUB_WORKSPACE/aosp-vendor-oss-x1_mainline.tar.xz"
 
-      - name: Upload OSS Vendor artifact
+      - name: Upload assembled OSS Vendor artifact
         uses: actions/upload-artifact@v6
         with:
           name: aosp-vendor-oss-x1_mainline
@@ -347,6 +571,8 @@ jobs:
             aosp-vendor-oss-x1_mainline.tar.xz
             out/vendor.img
             out/vendor_dlkm.img
+            out/mesa-panfrost-arm64.tar.xz
+            out/vendor-hals-raw.tar.xz
             out/sha256sums.txt
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

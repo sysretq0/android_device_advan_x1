@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-  Minimal manifest for the x1_mainline Stage 6a OSS vendor CI (vendorimage + vendor_dlkmimage).
+  Slim manifest for the x1_mainline split OSS vendor-hals CI job (+4 repos over recovery_minimal.xml).
 
   Project list derived from the TWRP minimal manifest (content only), remapped
   to the branches this device actually builds against: LineageOS 24 / AOSP 17
@@ -235,31 +235,12 @@
   <project path="system/vold" name="platform/system/vold" remote="aosp" />
 
 
-  <!-- Stage 6a OSS Vendor HAL closure (graphics, health, gatekeeper, keymint,
-       light, usb, vibrator, vendor shell/tools) for m vendorimage vendor_dlkmimage. -->
-  <project path="device/google/cuttlefish" name="device/google/cuttlefish" remote="aosp" />
-  <project path="external/drm_hwcomposer-upstream" name="android_external_drm_hwcomposer-upstream" remote="Mainline" />
-  <project path="external/libbpf" name="platform/external/libbpf" remote="aosp" />
-  <project path="external/libcap-ng" name="platform/external/libcap-ng" remote="aosp" />
-  <project path="external/libdisplay-info-upstream" name="android_external_libdisplay-info-upstream" remote="Mainline" />
-  <project path="external/libdrm-upstream" name="android_external_libdrm-upstream" remote="Mainline" />
-  <project path="external/libnl" name="platform/external/libnl" remote="aosp" />
-  <project path="external/libusb" name="platform/external/libusb" remote="aosp" />
-  <project path="external/mesa" name="android_external_mesa" remote="Mainline" />
+  <!-- Slim Stage 6a OSS Vendor HAL delta (+4 small repos over recovery_minimal.xml
+       so soong_build stays inside 16 GiB RAM; Mesa Panfrost is compiled in a
+       separate standalone Meson job and injected in the collector job). -->
   <project path="external/minigbm-upstream" name="android_external_minigbm-upstream" remote="Mainline" />
-  <project path="external/mksh" name="LineageOS/android_external_mksh" remote="lineage" />
-  <project path="external/SPIRV-Headers" name="platform/external/SPIRV-Headers" remote="aosp" />
-  <project path="external/SPIRV-Tools" name="platform/external/SPIRV-Tools" remote="aosp" />
-  <project path="external/swiftshader" name="platform/external/swiftshader" remote="aosp" />
-  <project path="external/toybox" name="platform/external/toybox" remote="aosp" />
-  <project path="external/usb-ids" name="platform/external/usb-ids" remote="aosp" />
-  <project path="external/vulkan-headers" name="platform/external/vulkan-headers" remote="aosp" />
-  <project path="hardware/lineage/compat" name="LineageOS/android_hardware_lineage_compat" remote="lineage" />
-  <project path="hardware/lineage/interfaces" name="LineageOS/android_hardware_lineage_interfaces" remote="lineage" />
-  <project path="prebuilts/mesa-build-dep" name="android_prebuilts_mesa-build-dep" remote="Mainline" />
   <project path="system/gatekeeper" name="platform/system/gatekeeper" remote="aosp" />
   <project path="system/keymint" name="platform/system/keymint" remote="aosp" />
-  <project path="system/media" name="platform/system/media" remote="aosp" />
   <project path="system/security" name="LineageOS/android_system_security" remote="lineage" />
 
   <!-- mainline/common namespaces -->
