@@ -261,6 +261,8 @@
   <project path="external/scrypt" name="platform/external/scrypt" remote="aosp" />
   <project path="external/speex" name="platform/external/speex" remote="aosp" />
   <project path="external/vixl" name="platform/external/vixl" remote="aosp" />
+  <project path="external/dlmalloc" name="platform/external/dlmalloc" remote="aosp" />
+  <project path="external/cpu_features" name="platform/external/cpu_features" remote="aosp" />
   <project path="external/python/six" name="platform/external/python/six" remote="aosp" />
   <project path="dalvik" name="platform/dalvik" remote="aosp" />
   <project path="tools/apksig" name="platform/tools/apksig" remote="aosp" />

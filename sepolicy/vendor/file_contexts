@@ -8,7 +8,7 @@
 /dev/block/platform/soc/11270000\.ufshci/by-name/twindata		u:object_r:userdata_block_device:s0
 /dev/block/platform/soc/11270000\.ufshci/by-name/twinmeta		u:object_r:metadata_block_device:s0
 /dev/block/platform/soc/11270000\.ufshci/by-name/userdata		u:object_r:userdata_block_device:s0
-/dev/block/platform/soc/11270000\.ufshci/by-name/vbmeta(_[ab])?		u:object_r:vbmeta_block_device:s0
-/dev/block/platform/soc/11270000\.ufshci/by-name/vbmeta_system(_[ab])?	u:object_r:vbmeta_block_device:s0
-/dev/block/platform/soc/11270000\.ufshci/by-name/vbmeta_vendor(_[ab])?	u:object_r:vbmeta_block_device:s0
+/dev/block/platform/soc/11270000\.ufshci/by-name/vbmeta(_[ab])?		u:object_r:boot_block_device:s0
+/dev/block/platform/soc/11270000\.ufshci/by-name/vbmeta_system(_[ab])?	u:object_r:boot_block_device:s0
+/dev/block/platform/soc/11270000\.ufshci/by-name/vbmeta_vendor(_[ab])?	u:object_r:boot_block_device:s0
 /dev/block/platform/soc/11270000\.ufshci/by-name/vendor_boot(_[ab])?	u:object_r:boot_block_device:s0

@@ -1,8 +1,9 @@
 package: "com.android.telecom.stub"
+container: "system"
 
-flag: {
-  name: "stub_flag",
-  description: "Placeholder flag for reduced vendor tree",
-  type: "boolean",
-  default: false,
+flag {
+    name: "stub_flag"
+    namespace: "stub"
+    description: "Placeholder flag for reduced vendor tree"
+    bug: "0"
 }
