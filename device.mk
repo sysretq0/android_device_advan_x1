@@ -55,7 +55,8 @@ PRODUCT_PACKAGES += \
 # Init, ueventd, fstab, modprobe
 # The single fstab module's source is selected by CI for twin/pristine storage.
 PRODUCT_PACKAGES += \
-    fstab.mt6789
+    fstab.mt6789 \
+    fstab.mt6789.vendor_ramdisk
 
 PRODUCT_PACKAGES += \
     init.mt6789.rc \
