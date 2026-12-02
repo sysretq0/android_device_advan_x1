@@ -218,6 +218,36 @@ jobs:
           patch -p1 -d "$GITHUB_WORKSPACE/los/system/unwinding" \
             < "$GITHUB_WORKSPACE/los/device/advan/x1_mainline/patches/system-unwinding-demangle.patch"
 
+          # Stub any missing soong_namespace imports referenced by unused modules
+          # in the partial tree (e.g. hardware/lineage/interfaces/power-libperfmgr
+          # importing hardware/google/interfaces).
+          python3 - "$GITHUB_WORKSPACE/los" <<'PY'
+          import os, re, sys
+          top = sys.argv[1]
+          ns_re = re.compile(r'soong_namespace\s*\{[^}]*imports\s*:\s*\[([^\]]*)\]', re.S)
+          str_re = re.compile(r'"([^"]+)"')
+          needed = set()
+          for root, dirs, files in os.walk(top):
+              dirs[:] = [d for d in dirs if d not in ('.git', '.repo', 'out')]
+              if 'Android.bp' in files:
+                  try:
+                      txt = open(os.path.join(root, 'Android.bp'), errors='ignore').read()
+                  except OSError:
+                      continue
+                  for m in ns_re.finditer(txt):
+                      for ns in str_re.findall(m.group(1)):
+                          needed.add(ns)
+          created = []
+          for ns in sorted(needed):
+              bp = os.path.join(top, ns, 'Android.bp')
+              if not os.path.exists(bp):
+                  os.makedirs(os.path.dirname(bp), exist_ok=True)
+                  with open(bp, 'w') as f:
+                      f.write('soong_namespace {}\n')
+                  created.append(ns)
+          print(f'Stubbed {len(created)} missing soong_namespaces:', created)
+          PY
+
       - name: Stage prebuilt Stage kernel from ci-bringup
         env:
           KERNEL_RELEASE_URL: ${{ inputs.kernel_tarball_url }}
