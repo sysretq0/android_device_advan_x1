@@ -25,6 +25,10 @@ on:
         required: true
         type: boolean
         default: true
+      vendor_hals_run_id:
+        description: 'Optional earlier workflow run ID to download vendor-hals-raw artifact from when run_vendor_hals_job=false'
+        required: false
+        default: ''
       targets:
         description: 'Make targets for vendor-hals job'
         required: true
@@ -49,12 +53,23 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
-      - name: Install Meson + build tools
+      - name: Install Meson + ccache + build tools
         run: |
           sudo apt-get -o Acquire::Retries="3" update -qq
           DEBIAN_FRONTEND=noninteractive sudo apt-get -o Acquire::Retries="3" install -y --no-install-recommends \
-            bison flex glslang-tools libelf-dev meson ninja-build pkg-config \
+            bison ccache flex glslang-tools libelf-dev meson ninja-build pkg-config \
             python3-mako python3-yaml
+
+      - name: Restore Mesa ccache
+        id: mesa-ccache
+        if: ${{ inputs.use_ccache == true }}
+        uses: actions/cache/restore@v6
+        with:
+          path: ~/.cache/ccache-mesa
+          key: ccache-mesa-panfrost-${{ runner.os }}-${{ github.ref_name }}-${{ github.sha }}
+          restore-keys: |
+            ccache-mesa-panfrost-${{ runner.os }}-${{ github.ref_name }}-
+            ccache-mesa-panfrost-${{ runner.os }}-
 
       - name: Locate preinstalled Android NDK
         run: |
@@ -72,15 +87,20 @@ jobs:
           git clone --depth=1 -b lineage-24.0 https://github.com/me-cafebabe-aosp-mainline/android_external_mesa.git "$GITHUB_WORKSPACE/mesa"
 
       - name: Cross-compile libdrm + Mesa Panfrost (arm64-v8a Android API 35)
+        id: build-mesa
         run: |
           TC="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin"
           SYSROOT="$GITHUB_WORKSPACE/sysroot"
-          mkdir -p "$SYSROOT/usr/lib/pkgconfig"
+          mkdir -p "$SYSROOT/usr/lib/pkgconfig" "$HOME/.cache/ccache-mesa"
+          export CCACHE_DIR="$HOME/.cache/ccache-mesa"
+          export CCACHE_MAXSIZE="1.5G"
+          export CCACHE_COMPRESS=1
+          ccache -z || true
 
           cat > "$GITHUB_WORKSPACE/android-arm64.cross" <<EOF
           [binaries]
-          c = '$TC/aarch64-linux-android35-clang'
-          cpp = '$TC/aarch64-linux-android35-clang++'
+          c = ['ccache', '$TC/aarch64-linux-android35-clang']
+          cpp = ['ccache', '$TC/aarch64-linux-android35-clang++']
           ar = '$TC/llvm-ar'
           strip = '$TC/llvm-strip'
           pkg-config = 'pkg-config'
@@ -102,30 +122,18 @@ jobs:
           endian = 'little'
           EOF
 
-          # 1. Build libdrm into sysroot
+          # 1. Build libdrm into sysroot (options verified against libdrm-upstream meson_options.txt)
           meson setup "$GITHUB_WORKSPACE/build-libdrm" "$GITHUB_WORKSPACE/libdrm" \
             --cross-file "$GITHUB_WORKSPACE/android-arm64.cross" \
             --prefix=/usr --libdir=lib --buildtype=release \
             -Dintel=disabled -Dradeon=disabled -Damdgpu=disabled -Dnouveau=disabled \
-            -Dvmwgfx=disabled -Domap=disabled -Dexynos=disabled -Dfreedreno=disabled \
+            -Dvmwgfx=disabled -Domap=disabled -Dexynos=disabled \
             -Dtegra=disabled -Dvc4=disabled -Detnaviv=disabled -Dcairo-tests=disabled \
             -Dman-pages=disabled -Dvalgrind=disabled -Dtests=false -Dudev=false
           ninja -C "$GITHUB_WORKSPACE/build-libdrm" -j"$(nproc)"
           DESTDIR="$SYSROOT" ninja -C "$GITHUB_WORKSPACE/build-libdrm" install
 
           # 2. Build Mesa Panfrost + softpipe EGL/GLES (no LLVM/clc needed)
-          # Check meson_options.txt for option compatibility across Mesa 25/26
-          EXTRA_OPTS=""
-          if grep -q "'shared-glapi'" "$GITHUB_WORKSPACE/mesa/meson_options.txt" "$GITHUB_WORKSPACE/mesa/meson.options" 2>/dev/null; then
-            EXTRA_OPTS="$EXTRA_OPTS -Dshared-glapi=enabled"
-          fi
-          if grep -q "'xmlconfig'" "$GITHUB_WORKSPACE/mesa/meson_options.txt" "$GITHUB_WORKSPACE/mesa/meson.options" 2>/dev/null; then
-            EXTRA_OPTS="$EXTRA_OPTS -Dxmlconfig=disabled"
-          fi
-          if grep -q "'android-libbacktrace'" "$GITHUB_WORKSPACE/mesa/meson_options.txt" "$GITHUB_WORKSPACE/mesa/meson.options" 2>/dev/null; then
-            EXTRA_OPTS="$EXTRA_OPTS -Dandroid-libbacktrace=disabled"
-          fi
-
           PKG_CONFIG_LIBDIR="$SYSROOT/usr/lib/pkgconfig" \
           meson setup "$GITHUB_WORKSPACE/build-mesa" "$GITHUB_WORKSPACE/mesa" \
             --cross-file "$GITHUB_WORKSPACE/android-arm64.cross" \
@@ -133,19 +141,29 @@ jobs:
             -Dplatforms=android \
             -Dplatform-sdk-version=35 \
             -Dandroid-stub=true \
+            -Dandroid-strict=false \
+            -Dandroid-libbacktrace=disabled \
+            -Dandroid-libperfetto=disabled \
             -Dgallium-drivers=panfrost,softpipe \
             -Dvulkan-drivers= \
             -Dglx=disabled \
+            -Dshared-glapi=enabled \
             -Dgles1=enabled \
             -Dgles2=enabled \
             -Degl=enabled \
+            -Degl-lib-suffix=_mesa \
+            -Dgles-lib-suffix=_mesa \
+            -Dunversion-libgallium=true \
             -Dgbm=disabled \
             -Dllvm=disabled \
+            -Dlibunwind=disabled \
+            -Dxmlconfig=disabled \
+            -Dspirv-tools=disabled \
             -Dzstd=disabled \
-            -Dcpp_rtti=false \
-            $EXTRA_OPTS
+            -Dcpp_rtti=false
           ninja -C "$GITHUB_WORKSPACE/build-mesa" -j"$(nproc)"
           DESTDIR="$GITHUB_WORKSPACE/mesa-out" ninja -C "$GITHUB_WORKSPACE/build-mesa" install
+          ccache -s || true
 
           # Stage Android vendor/lib64 layout
           STAGE="$GITHUB_WORKSPACE/mesa-stage"
@@ -181,6 +199,13 @@ jobs:
           test -f "$STAGE/lib64/egl/libGLESv2_mesa.so"
           XZ_OPT="-6 -T0" tar -cJf "$GITHUB_WORKSPACE/mesa-panfrost-arm64.tar.xz" -C "$STAGE" .
           ls -lh "$GITHUB_WORKSPACE/mesa-panfrost-arm64.tar.xz"
+
+      - name: Save Mesa ccache
+        if: ${{ (steps.build-mesa.outcome == 'success' || steps.build-mesa.outcome == 'failure') && inputs.use_ccache == true && steps.mesa-ccache.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@v6
+        with:
+          path: ~/.cache/ccache-mesa
+          key: ccache-mesa-panfrost-${{ runner.os }}-${{ github.ref_name }}-${{ github.sha }}
 
       - name: Upload Mesa Panfrost artifact
         uses: actions/upload-artifact@v6
@@ -482,7 +507,7 @@ jobs:
           name: vendor-hals-raw
           path: staging/vendor
 
-      - name: Fallback-fetch any skipped component from ci-vendor-oss release
+      - name: Fallback-fetch any skipped component from earlier run or ci-vendor-oss release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -491,7 +516,11 @@ jobs:
             gh release download ci-vendor-oss -p mesa-panfrost-arm64.tar.xz -D staging/mesa
           fi
           if [ ! -f staging/vendor/vendor-hals-raw.tar.xz ]; then
-            gh release download ci-vendor-oss -p vendor-hals-raw.tar.xz -D staging/vendor
+            if [ -n "${{ inputs.vendor_hals_run_id }}" ]; then
+              gh run download "${{ inputs.vendor_hals_run_id }}" -n vendor-hals-raw -D staging/vendor
+            else
+              gh release download ci-vendor-oss -p vendor-hals-raw.tar.xz -D staging/vendor
+            fi
           fi
           ls -lh staging/mesa staging/vendor
 
