@@ -1,8 +1,15 @@
-package: "com.android.appsearch.stub"
+package: "com.android.appsearch.flags"
 container: "system"
 
 flag {
-    name: "stub_flag"
+    name: "enable_isolated_storage"
+    namespace: "stub"
+    description: "Placeholder flag for reduced vendor tree"
+    bug: "0"
+}
+
+flag {
+    name: "enable_schedule_maintenance_job"
     namespace: "stub"
     description: "Placeholder flag for reduced vendor tree"
     bug: "0"

@@ -59,7 +59,7 @@ aconfig_declarations {
 
 aconfig_declarations {
     name: "telephony_flags",
-    package: "com.android.telephony.stub",
+    package: "com.android.internal.telephony.flags",
     container: "system",
     exportable: true,
     srcs: ["telephony_flags.aconfig"],
@@ -67,7 +67,7 @@ aconfig_declarations {
 
 aconfig_declarations {
     name: "appsearch_aconfig_flags",
-    package: "com.android.appsearch.stub",
+    package: "com.android.appsearch.flags",
     container: "system",
     exportable: true,
     srcs: ["appsearch_aconfig_flags.aconfig"],
@@ -75,7 +75,7 @@ aconfig_declarations {
 
 aconfig_declarations {
     name: "android.os.profiling.anomaly.flags-aconfig",
-    package: "android.os.profiling.anomaly.stub",
+    package: "android.os.profiling.anomaly.flags",
     container: "system",
     exportable: true,
     srcs: ["android.os.profiling.anomaly.flags-aconfig.aconfig"],
@@ -83,7 +83,7 @@ aconfig_declarations {
 
 aconfig_declarations {
     name: "npumanager_aconfig_flags",
-    package: "com.android.npu.stub",
+    package: "com.android.npumanager",
     container: "system",
     exportable: true,
     srcs: ["npumanager_aconfig_flags.aconfig"],
@@ -99,7 +99,7 @@ aconfig_declarations {
 
 aconfig_declarations {
     name: "com.android.nfc.module.flags-aconfig",
-    package: "com.android.nfc.stub",
+    package: "com.android.nfc.module.flags",
     container: "system",
     exportable: true,
     srcs: ["com.android.nfc.module.flags-aconfig.aconfig"],

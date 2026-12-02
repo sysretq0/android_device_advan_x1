@@ -1,8 +1,22 @@
-package: "com.android.telephony.stub"
+package: "com.android.internal.telephony.flags"
 container: "system"
 
 flag {
-    name: "stub_flag"
+    name: "message_promotion"
+    namespace: "stub"
+    description: "Placeholder flag for reduced vendor tree"
+    bug: "0"
+}
+
+flag {
+    name: "new_sim_auth_permission"
+    namespace: "stub"
+    description: "Placeholder flag for reduced vendor tree"
+    bug: "0"
+}
+
+flag {
+    name: "redact_otp_sms_api"
     namespace: "stub"
     description: "Placeholder flag for reduced vendor tree"
     bug: "0"

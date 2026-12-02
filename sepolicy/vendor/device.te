@@ -1,0 +1,2 @@
+# Vendor block device types not defined in AOSP public/device.te
+type persist_block_device, dev_type;
