@@ -261,6 +261,9 @@ jobs:
           cd "$GITHUB_WORKSPACE/los/system/sepolicy"
           git apply "$GITHUB_WORKSPACE/los/device/advan/x1_mainline/patches/sepolicy-non-fuzz.patch"
           patch -p1 -d "$GITHUB_WORKSPACE/los" < "$GITHUB_WORKSPACE/los/device/advan/x1_mainline/patches/no-errorprone.patch"
+          # external/turbine is not in the slim manifest; declare the
+          # prebuilt host jar that is already synced in prebuilts/build-tools.
+          patch -p1 -d "$GITHUB_WORKSPACE/los" < "$GITHUB_WORKSPACE/los/device/advan/x1_mainline/patches/prebuilts-build-tools-turbine-prebuilt.patch"
           patch -p1 -d "$GITHUB_WORKSPACE/los/vendor/lineage" < "$GITHUB_WORKSPACE/los/device/advan/x1_mainline/patches/vendor-lineage-no-zstd.patch"
           patch -p1 -d "$GITHUB_WORKSPACE/los/system/core" < "$GITHUB_WORKSPACE/los/device/advan/x1_mainline/patches/system-core-libsysutils-recovery.patch"
           patch -p1 -d "$GITHUB_WORKSPACE/los/system/unwinding" < "$GITHUB_WORKSPACE/los/device/advan/x1_mainline/patches/system-unwinding-demangle.patch"
