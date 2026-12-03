@@ -28,7 +28,7 @@ on post-fs-data
 on property:sys.boot_completed=1
     swapon_all /vendor/etc/fstab.mt6789
 
-service vendor.tee-supplicant /vendor/bin/tee-supplicant
+service vendor.tee-supplicant /vendor/bin/tee-supplicant -l /vendor/lib/optee_armtz
     user system
     group system
     disabled
