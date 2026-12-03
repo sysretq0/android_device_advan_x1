@@ -243,6 +243,12 @@ jobs:
           patch -p1 -d "$GITHUB_WORKSPACE/los/hardware/mainline/common" \
             < "$PATCHES/hardware-mainline-common-disable-bt-audio.patch"
 
+          # hardware/mainline/common is its own soong_namespace; without the
+          # global import it cannot see AndroidGlobalLintChecker or
+          # org.lineageos.platform-res from the slim manifest.
+          patch -p1 -d "$GITHUB_WORKSPACE/los" \
+            < "$PATCHES/hardware-mainline-common-import-global-namespace.patch"
+
           # The real Kotlin trees from vendor_oss.xml define these modules;
           # recovery_stubs' empty bootstrap copies collide with them.
           patch -p1 -d "$GITHUB_WORKSPACE/los" \

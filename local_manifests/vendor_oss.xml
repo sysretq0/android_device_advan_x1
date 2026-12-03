@@ -297,6 +297,8 @@
        "namespace hardware/google/pixel/power-libperfmgr does not exist". -->
   <project path="hardware/google/interfaces" name="LineageOS/android_hardware_google_interfaces" remote="lineage" />
   <project path="hardware/google/pixel" name="LineageOS/android_hardware_google_pixel" remote="lineage" />
+  <!-- org.lineageos.platform-res, injected by LineageOS SDK context into every module_current app -->
+  <project path="lineage-sdk" name="LineageOS/android_lineage-sdk" remote="lineage" />
 
   <!-- mainline/common namespaces -->
   <project path="device/mainline/common" name="android_device_mainline_common" remote="Mainline" />

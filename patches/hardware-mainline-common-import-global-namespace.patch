@@ -1,0 +1,10 @@
+--- a/hardware/mainline/common/Android.bp
++++ b/hardware/mainline/common/Android.bp
+@@ -4,4 +4,7 @@
+ //
+ 
+ soong_namespace {
++    // Import global namespace: recovery_stubs provides AndroidGlobalLintChecker
++    // and lineage-sdk provides org.lineageos.platform-res.
++    imports: ["."],
+ }
