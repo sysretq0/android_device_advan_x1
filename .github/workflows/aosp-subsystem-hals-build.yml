@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       subsystems:
-        description: "Comma-separated subsystems to build (or 'all'): graphics-allocator,graphics-composer,security,health-boot"
+        description: "Comma-separated subsystems to build (or 'all'): graphics-allocator,graphics-composer,security,health-boot,audio,light"
         required: false
         default: "all"
       storage_mode:
@@ -65,6 +65,16 @@ jobs:
                   "id": "health-boot",
                   "targets": "android.hardware.health-service.example android.hardware.boot-service.default",
                   "hal_env": "TARGET_HEALTH_HAL=default-aidl",
+              },
+              {
+                  "id": "audio",
+                  "targets": "com.android.hardware.audio.mainline android.hardware.audio.effect.service-aidl.legacy alsa-ucm-conf-base alsa-ucm-conf-files-advan-x1-mt6789-mt6366 alsa-ucm-conf-link-advan-x1-mt6789-mt6366 libbundlewrapper libreverbwrapper libvisualizer libdownmix libldnhncr libdynproc libhapticgenerator aosp_audio_effects.xml",
+                  "hal_env": "TARGET_AUDIO_HAL=mainline TARGET_AUDIO_EFFECT_HAL=legacy TARGET_AUDIO_POLICY=none TARGET_AUDIO_MAINLINE_UCM_PROFILES=base",
+              },
+              {
+                  "id": "light",
+                  "targets": "android.hardware.light-service.lineage",
+                  "hal_env": "TARGET_LIGHT_HAL=lineage",
               },
           ]
 
@@ -255,6 +265,8 @@ jobs:
           patch -p1 -d "$GITHUB_WORKSPACE/los/system/core" < "$GITHUB_WORKSPACE/los/device/advan/x1_mainline/patches/system-core-libsysutils-recovery.patch"
           patch -p1 -d "$GITHUB_WORKSPACE/los/system/unwinding" < "$GITHUB_WORKSPACE/los/device/advan/x1_mainline/patches/system-unwinding-demangle.patch"
           patch -p1 -d "$GITHUB_WORKSPACE/los/hardware/interfaces" < "$GITHUB_WORKSPACE/los/device/advan/x1_mainline/patches/health-loop-properties-include.patch"
+          patch -p1 -d "$GITHUB_WORKSPACE/los/hardware/interfaces" < "$GITHUB_WORKSPACE/los/device/advan/x1_mainline/patches/hardware-interfaces-audio-aidl-minimal.patch"
+          patch -p1 -d "$GITHUB_WORKSPACE/los/hardware/mainline/common" < "$GITHUB_WORKSPACE/los/device/advan/x1_mainline/patches/hardware-mainline-common-disable-bt-audio.patch"
           patch -p1 -d "$GITHUB_WORKSPACE/los/build/make" < "$GITHUB_WORKSPACE/los/device/advan/x1_mainline/patches/build-make-no-audiopreprocessing.patch"
 
           cd "$GITHUB_WORKSPACE/los"

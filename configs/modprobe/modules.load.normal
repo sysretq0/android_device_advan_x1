@@ -1,3 +1,4 @@
 # Post-fs vendor_dlkm modules loaded in dependency order.
 # Current stage: Stage 2 (minimal bringup). Higher subsystems added one stage at a time.
+zsmalloc.ko
 zram.ko

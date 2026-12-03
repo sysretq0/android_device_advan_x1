@@ -3,11 +3,11 @@
 # Display density (1080x2460 @ 480dpi)
 ro.sf.lcd_density=480
 
-# Graphics (MT6789 split-DRM: card0=mediatek-drm KMS/dumb, renderD128=panfrost)
-# Mainline mediatek-drm uses standard DRM_GEM_DMA_DRIVER_OPS; dumb_generic
-# explicitly drops DRM master on /dev/dri/card0 so drmfb-composer claims KMS.
+# Graphics (MT6789 split-DRM: card0/renderD128=panfrost, card1=mediatek-drm KMS/dumb)
+# Mainline mediatek-drm uses standard DRM_GEM_DMA_DRIVER_OPS; point minigbm at card1
+# directly so it does not log repeated dumb_driver_check_caps failures on panfrost.
 vendor.minigbm.generic_backend=dumb_generic
-vendor.minigbm.device=/dev/dri/card0
+vendor.minigbm.device=/dev/dri/card1
 
 # Encryption
 ro.crypto.volume.filenames_mode=aes-256-cts

@@ -282,6 +282,15 @@
   <project path="system/keymint" name="platform/system/keymint" remote="aosp" />
   <project path="system/security" name="LineageOS/android_system_security" remote="lineage" />
 
+  <!-- Stage 6c mainline Audio HAL (alsa-lib + alsa-ucm-conf + MainlineAudioSettings Kotlin/Coroutines)
+       & Lineage light HAL (backlight brightness slider) -->
+  <project path="external/mainline-hw-deps/alsa-lib" name="android_external_alsa-lib" remote="Mainline" />
+  <project path="external/mainline-hw-deps/alsa-ucm-conf" name="android_external_alsa-ucm-conf" remote="Mainline" />
+  <project path="external/kotlinc" name="platform/external/kotlinc" remote="aosp" />
+  <project path="external/kotlinx.coroutines" name="platform/external/kotlinx.coroutines" remote="aosp" />
+  <project path="external/kotlinx.atomicfu" name="platform/external/kotlinx.atomicfu" remote="aosp" />
+  <project path="hardware/lineage/interfaces" name="LineageOS/android_hardware_lineage_interfaces" remote="lineage" />
+
   <!-- mainline/common namespaces -->
   <project path="device/mainline/common" name="android_device_mainline_common" remote="Mainline" />
   <project path="hardware/mainline/common" name="android_hardware_mainline_common" remote="Mainline" />

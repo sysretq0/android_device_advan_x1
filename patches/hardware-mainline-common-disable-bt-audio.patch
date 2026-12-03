@@ -1,0 +1,27 @@
+--- a/interfaces/audio/mainline/Android.bp	2026-12-03 14:37:23.814066018 +0700
++++ b/interfaces/audio/mainline/Android.bp	2026-12-03 14:37:23.859353836 +0700
+@@ -108,17 +108,21 @@
+         "libaudiospdif.mainline",
+     ],
+     shared_libs: [
+-        "android.hardware.bluetooth.audio-impl",
+         "vendor.mainline.audio-V2-ndk",
+         "libapexsupport",
+         "libasound",
+         "libaudio_aidl_conversion_common_ndk",
+-        "libbluetooth_audio_session_aidl",
+         "liblog",
+         "libmedia_helper",
+         "libstagefright_foundation",
+         "libutils",
+-    ] + select(soong_config_variable("mainline_audio", "ffmpeg_passthrough"), {
++    ] + select(soong_config_variable("mainline_audio", "disable_bluetooth"), {
++        true: [],
++        default: [
++            "android.hardware.bluetooth.audio-impl",
++            "libbluetooth_audio_session_aidl",
++        ],
++    }) + select(soong_config_variable("mainline_audio", "ffmpeg_passthrough"), {
+         true: [
+             "libavcodec",
+             "libavformat",

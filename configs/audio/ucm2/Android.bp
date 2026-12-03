@@ -1,0 +1,20 @@
+// Proven Advan X1 (MT6789 + MT6366 + FS1599) ALSA UCM2 profiles for
+// com.android.hardware.audio.mainline (/vendor/etc/alsa/ucm2/).
+
+prebuilt_etc {
+    name: "alsa-ucm-conf-files-advan-x1-mt6789-mt6366",
+    vendor: true,
+    relative_install_path: "alsa/ucm2/MediaTek/mt6789-mt6366",
+    srcs: [
+        "MediaTek/mt6789-mt6366/HiFi.conf",
+        "MediaTek/mt6789-mt6366/VoiceCall.conf",
+        "MediaTek/mt6789-mt6366/mt6789-mt6366.conf",
+    ],
+}
+
+install_symlink {
+    name: "alsa-ucm-conf-link-advan-x1-mt6789-mt6366",
+    vendor: true,
+    installed_location: "etc/alsa/ucm2/conf.d/mt6789-mt6366/mt6789-mt6366.conf",
+    symlink_target: "../../MediaTek/mt6789-mt6366/mt6789-mt6366.conf",
+}

@@ -81,6 +81,15 @@ PRODUCT_COPY_FILES += \
     frameworks/native/data/etc/android.hardware.telephony.subscription.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.telephony.subscription.xml \
     frameworks/native/data/etc/android.hardware.telephony.ims.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.telephony.ims.xml
 
+# Mainline audio HAL: disable BT audio module until Stage 6e enables Bluetooth HAL,
+# and install proven Advan X1 MT6789/MT6366/FS1599 UCM2 profiles.
+$(call soong_config_set_bool,mainline_audio,disable_bluetooth,true)
+ifneq ($(filter mainline,$(TARGET_AUDIO_HAL)),)
+PRODUCT_PACKAGES += \
+    alsa-ucm-conf-files-advan-x1-mt6789-mt6366 \
+    alsa-ucm-conf-link-advan-x1-mt6789-mt6366
+endif
+
 # Audio policy XML for default-aidl (primary + r_submix, no BT/USB dependency yet)
 ifeq ($(TARGET_AUDIO_HAL),default-aidl)
 PRODUCT_COPY_FILES += \
