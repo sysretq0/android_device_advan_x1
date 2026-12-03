@@ -17,8 +17,17 @@ TARGET_INITIAL_BRINGUP := true
 TARGET_PREBUILT_KERNEL ?= $(DEVICE_PATH)/prebuilt-kernel/Image.gz
 TARGET_KERNEL_MIXED_MODE ?= false
 
+# Hardware-backed security (OSS OP-TEE KeyMint V4 + Gatekeeper V1)
+TARGET_SUPPORTS_HARDWARE_BACKED_SECURITY := true
+
 # Inherit from mainline/common
 include device/mainline/common/BoardConfigMainlineCommon.mk
+
+# OP-TEE Client & tee-supplicant (isolated REE FS on twinmeta /metadata/tee for early_hal)
+$(call soong_config_set,optee_client,cfg_tee_fs_parent_path,/metadata/tee)
+$(call soong_config_set,optee_client,cfg_tee_client_load_path,/vendor/lib/optee_armtz)
+$(call soong_config_set,optee_client,cfg_gp_sockets,true)
+$(call soong_config_set,optee_client,rpmb_emu,true)
 
 # A/B
 AB_OTA_PARTITIONS := \

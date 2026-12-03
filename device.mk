@@ -29,6 +29,9 @@ TARGET_FOLLOWS_LATEST_SHIPPING_API_LEVEL := true
 TARGET_FOLLOWS_LATEST_VINTF_TARGET_LEVEL := true
 PRODUCT_OTA_ENFORCE_VINTF_KERNEL_REQUIREMENTS := false
 
+# Hardware-backed security via OSS OP-TEE (suppresses non-secure KeyMint/Gatekeeper)
+TARGET_SUPPORTS_HARDWARE_BACKED_SECURITY := true
+
 # Inherit from mainline/common
 $(call inherit-product, device/mainline/common/mainline_common.mk)
 
@@ -70,6 +73,13 @@ PRODUCT_PACKAGES += \
     modules.load.basic \
     modules.load.normal \
     zram.rc
+
+# OSS OP-TEE TEE stack (libteec + tee-supplicant + KeyMint + Gatekeeper AIDL HALs)
+PRODUCT_PACKAGES += \
+    libteec \
+    tee-supplicant \
+    android.hardware.security.keymint-service.optee \
+    android.hardware.gatekeeper-service.optee
 
 # Core hardware + telephony/IMS feature descriptors:
 # Android 17 SystemUI MobileConnectionsRepository eagerly injects ImsManager

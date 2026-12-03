@@ -60,8 +60,8 @@ jobs:
               },
               {
                   "id": "security",
-                  "targets": "android.hardware.security.keymint-service com.android.hardware.gatekeeper.nonsecure",
-                  "hal_env": "TARGET_KEYMINT_HAL_DEFAULT_INSIDE_APEX=false TARGET_GATEKEEPER_HAL=software-aidl",
+                  "targets": "libteec tee-supplicant android.hardware.security.keymint-service.optee android.hardware.gatekeeper-service.optee",
+                  "hal_env": "TARGET_SUPPORTS_HARDWARE_BACKED_SECURITY=true",
               },
               {
                   "id": "health-boot",

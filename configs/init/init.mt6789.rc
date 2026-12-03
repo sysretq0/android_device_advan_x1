@@ -18,9 +18,17 @@ on late-fs
 
 on post-fs
     exec u:r:vendor_modprobe:s0 -- /vendor/bin/modprobe -s -d /vendor_dlkm/lib/modules --all=/vendor/etc/modules.load.normal
+    mkdir /metadata/tee 0770 system system
+    restorecon_recursive /metadata/tee
+    start vendor.tee-supplicant
 
 on post-fs-data
     setprop vold.post_fs_data_done 1
 
 on property:sys.boot_completed=1
     swapon_all /vendor/etc/fstab.mt6789
+
+service vendor.tee-supplicant /vendor/bin/tee-supplicant
+    user system
+    group system
+    disabled

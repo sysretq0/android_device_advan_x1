@@ -1,0 +1,2 @@
+# Vendor OP-TEE metadata directory (/metadata/tee on twinmeta)
+type vendor_tee_metadata_file, file_type;

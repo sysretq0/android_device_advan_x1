@@ -7,3 +7,7 @@
 # are already declared in device/mainline/common/init/ueventd.rc.
 firmware_directories /vendor/firmware/ /odm/firmware/
 modalias_handling enabled
+
+# OP-TEE secure world conduit (/dev/tee0 for HALs, /dev/teepriv0 for tee-supplicant)
+/dev/tee0                 0660   system     drmrpc
+/dev/teepriv0             0660   system     system

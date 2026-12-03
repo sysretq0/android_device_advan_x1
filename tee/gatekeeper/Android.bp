@@ -1,0 +1,36 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (C) 2015 The Android Open Source Project
+
+package {
+    default_applicable_licenses: ["Android-Apache-2.0"],
+}
+
+cc_binary {
+    name: "android.hardware.gatekeeper-service.optee",
+    vendor: true,
+    relative_install_path: "hw",
+    init_rc: ["android.hardware.gatekeeper-service.optee.rc"],
+    srcs: [
+        "service.cpp",
+        "optee_gatekeeper_ipc.cpp",
+        "optee_gatekeeper.cpp",
+    ],
+    cflags: [
+        "-fvisibility=hidden",
+        "-Wall",
+        "-Werror",
+    ],
+    local_include_dirs: ["include"],
+    shared_libs: [
+        "android.hardware.gatekeeper-V1-ndk",
+        "libbase",
+        "libbinder_ndk",
+        "libcutils",
+        "libgatekeeper",
+        "libhardware",
+        "liblog",
+        "libteec",
+        "libutils",
+    ],
+    vintf_fragments: ["android.hardware.gatekeeper-service.optee.xml"],
+}

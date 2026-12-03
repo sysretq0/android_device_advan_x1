@@ -104,7 +104,7 @@ jobs:
           TARGET_CAMERA_PROVIDER_HAL: none
           TARGET_HOSTAPD_AND_WPA_SUPPLICANT_FORM: none
           TARGET_ENABLE_FBKEYBOARD: 'false'
-          TARGET_KEYMINT_HAL_DEFAULT_INSIDE_APEX: 'false'
+          TARGET_SUPPORTS_HARDWARE_BACKED_SECURITY: 'true'
         run: |
           "$GITHUB_WORKSPACE/scripts/ci/build-soong.sh" ${{ inputs.targets || 'vendorimage vendor_dlkmimage' }}
 
@@ -158,7 +158,13 @@ jobs:
             apex/com.android.hardware.usb.gadget.mainline.apex \
             apex/com.android.hardware.sensors.mainline.apex \
             bin/hw/android.hardware.light-service.lineage \
-            bin/hw/android.hardware.usb-service.basic; do
+            bin/hw/android.hardware.usb-service.basic \
+            bin/tee-supplicant \
+            lib64/libteec.so \
+            bin/hw/android.hardware.security.keymint-service.optee \
+            bin/hw/android.hardware.gatekeeper-service.optee \
+            lib/optee_armtz/dba51a17-0563-11e7-93b1-6fa7b0071a51.ta \
+            lib/optee_armtz/4d573443-6a56-4272-ac6f-2425af9ef9bb.ta; do
             debugfs -R "stat $p" "$RAW_IMG" 2>&1 | grep -q "Inode:" \
               || { echo "FATAL: missing $p in vendor.img"; exit 1; }
           done

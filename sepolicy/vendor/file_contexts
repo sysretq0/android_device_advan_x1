@@ -12,3 +12,11 @@
 /dev/block/platform/soc/11270000\.ufshci/by-name/vbmeta_system(_[ab])?	u:object_r:boot_block_device:s0
 /dev/block/platform/soc/11270000\.ufshci/by-name/vbmeta_vendor(_[ab])?	u:object_r:boot_block_device:s0
 /dev/block/platform/soc/11270000\.ufshci/by-name/vendor_boot(_[ab])?	u:object_r:boot_block_device:s0
+
+# OP-TEE secure world devices, tee-supplicant, storage, and security HALs
+/dev/tee0	u:object_r:tee_device:s0
+/dev/teepriv0	u:object_r:tee_device:s0
+/metadata/tee(/.*)?	u:object_r:vendor_tee_metadata_file:s0
+/vendor/bin/hw/android\.hardware\.gatekeeper-service\.optee	u:object_r:hal_gatekeeper_default_exec:s0
+/vendor/bin/hw/android\.hardware\.security\.keymint-service\.optee	u:object_r:hal_keymint_default_exec:s0
+/vendor/bin/tee-supplicant	u:object_r:tee_exec:s0

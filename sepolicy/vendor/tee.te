@@ -1,0 +1,4 @@
+# OP-TEE supplicant (tee-supplicant) access to REE FS on /metadata/tee
+allow tee metadata_file:dir search;
+allow tee vendor_tee_metadata_file:dir create_dir_perms;
+allow tee vendor_tee_metadata_file:file create_file_perms;

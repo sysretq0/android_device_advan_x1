@@ -207,6 +207,7 @@
   <project path="external/libpng" name="platform/external/libpng" remote="aosp" />
   <project path="external/lz4" name="platform/external/lz4" remote="aosp" />
   <project path="external/mdnsresponder" name="platform/external/mdnsresponder" remote="aosp" />
+  <project path="external/optee_client" name="OP-TEE/optee_client" remote="lineage" revision="master" />
   <!-- libselinux recovery variant needs libpcre2. -->
   <project path="external/pcre" name="platform/external/pcre" remote="aosp" />
   <project path="external/selinux" name="platform/external/selinux" remote="aosp" />
