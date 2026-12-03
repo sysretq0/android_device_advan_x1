@@ -38,7 +38,7 @@ jobs:
   # ---------------------------------------------------------------------------
   # Single-step native AOSP / LineageOS 24 OSS Vendor build:
   # Compiles Mesa Panfrost (in-tree Meson via external/mesa + mesa-build-dep),
-  # minigbm-upstream, drmfb-composer, health, boot, keymint, gatekeeper,
+  # minigbm-upstream, drm_hwcomposer, health, boot, keymint, gatekeeper,
   # vendor sepolicy, and vendor_dlkm directly into vendor.img + vendor_dlkm.img.
   # Uses 12 GiB zram (zstd, pri=100) ahead of 24 GiB disk swap + m -j$(nproc).
   # ---------------------------------------------------------------------------
@@ -278,7 +278,7 @@ jobs:
           export BOARD_MESA3D_GALLIUM_DRIVERS="panfrost softpipe"
           export TARGET_GRAPHICS_ALLOCATOR_HAL=minigbm-upstream
           export TARGET_MINIGBM_UPSTREAM_INSIDE_APEX=false
-          export TARGET_GRAPHICS_COMPOSER_HAL=drmfb-composer
+          export TARGET_GRAPHICS_COMPOSER_HAL=drm_hwcomposer
           export TARGET_HEALTH_HAL=default-aidl
           export TARGET_LIGHT_HAL=none
           export TARGET_USB_HAL=none
@@ -350,13 +350,13 @@ jobs:
           echo "=== build.prop graphics/hardware props ==="
           debugfs -R "cat build.prop" "$RAW_IMG" 2>/dev/null | grep -E 'egl|hardware|renderer|vndk' || true
 
-          # Guard: assert Mesa Panfrost + minigbm + drmfb-composer landed in vendor.img
+          # Guard: assert Mesa Panfrost + minigbm + drm_hwcomposer landed in vendor.img
           for p in \
             lib64/egl/libEGL_mesa.so \
             lib64/egl/libGLESv2_mesa.so \
             lib64/libgallium_dri.so \
             lib64/hw/mapper.minigbm_upstream.so \
-            apex/com.android.hardware.graphics.composer.drmfb.apex; do
+            apex/com.android.hardware.graphics.composer.drm_hwcomposer_upstream.apex; do
             debugfs -R "stat $p" "$RAW_IMG" 2>&1 | grep -q "Inode:" \
               || { echo "FATAL: missing $p in vendor.img"; exit 1; }
           done

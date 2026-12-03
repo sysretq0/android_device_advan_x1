@@ -53,8 +53,8 @@ jobs:
               },
               {
                   "id": "graphics-composer",
-                  "targets": "com.android.hardware.graphics.composer.drmfb",
-                  "hal_env": "TARGET_GRAPHICS_COMPOSER_HAL=drmfb-composer",
+                  "targets": "com.android.hardware.graphics.composer.drm_hwcomposer_upstream",
+                  "hal_env": "TARGET_GRAPHICS_COMPOSER_HAL=drm_hwcomposer",
               },
               {
                   "id": "security",

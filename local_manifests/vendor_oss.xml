@@ -245,6 +245,8 @@
 
   <!-- Stage 6a OSS Vendor HAL + native in-tree Mesa Panfrost closure -->
   <project path="external/libdrm-upstream" name="android_external_libdrm-upstream" remote="Mainline" />
+  <project path="external/libdisplay-info-upstream" name="LineageOS/android_external_libdisplay-info-upstream" remote="lineage" />
+  <project path="external/drm_hwcomposer-upstream" name="android_external_drm_hwcomposer-upstream" remote="Mainline" />
   <project path="external/mesa" name="android_external_mesa" remote="Mainline" />
   <project path="prebuilts/mesa-build-dep" name="android_prebuilts_mesa-build-dep" remote="Mainline" />
   <project path="external/minigbm-upstream" name="android_external_minigbm-upstream" remote="Mainline" />
