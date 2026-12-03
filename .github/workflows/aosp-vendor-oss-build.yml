@@ -68,16 +68,16 @@ jobs:
         with:
           fastfree_target_gb: '50'
           with_vendor_hals: 'true'
-          storage_mode: ${{ inputs.storage_mode }}
+          storage_mode: ${{ inputs.storage_mode || 'twin' }}
           kernel_tarball_url: ${{ inputs.kernel_tarball_url }}
-          use_ccache: ${{ inputs.use_ccache }}
+          use_ccache: ${{ inputs.use_ccache != false }}
           ccache_key_id: vendor-slim
 
       - name: Build OSS vendorimage + vendor_dlkmimage (fast C++ HALs + Mesa Panfrost)
         id: compile-vendor
         timeout-minutes: 75
         env:
-          STORAGE_MODE: ${{ inputs.storage_mode }}
+          STORAGE_MODE: ${{ inputs.storage_mode || 'twin' }}
           TARGET_GRAPHICS: mesa
           TARGET_GRAPHICS_EGL: mesa
           TARGET_GRAPHICS_VULKAN: none
@@ -106,10 +106,10 @@ jobs:
           TARGET_ENABLE_FBKEYBOARD: 'false'
           TARGET_KEYMINT_HAL_DEFAULT_INSIDE_APEX: 'false'
         run: |
-          "$GITHUB_WORKSPACE/scripts/ci/build-soong.sh" ${{ inputs.targets }}
+          "$GITHUB_WORKSPACE/scripts/ci/build-soong.sh" ${{ inputs.targets || 'vendorimage vendor_dlkmimage' }}
 
       - name: Save ccache
-        if: ${{ (steps.compile-vendor.outcome == 'success' || steps.compile-vendor.outcome == 'failure') && inputs.use_ccache == true && steps.setup-env.outputs.ccache-hit != 'true' }}
+        if: ${{ (steps.compile-vendor.outcome == 'success' || steps.compile-vendor.outcome == 'failure') && inputs.use_ccache != false && steps.setup-env.outputs.ccache-hit != 'true' }}
         uses: actions/cache/save@v6
         with:
           path: ~/.cache/ccache
@@ -169,27 +169,27 @@ jobs:
             sha256sum *.img > SHA256SUMS.txt
             cat SHA256SUMS.txt
           )
-          TAR="$GITHUB_WORKSPACE/advan-x1-vendor-oss-${{ inputs.storage_mode }}.tar.xz"
+          TAR="$GITHUB_WORKSPACE/advan-x1-vendor-oss-${{ inputs.storage_mode || 'twin' }}.tar.xz"
           XZ_OPT="-6 -T0" tar -cJf "$TAR" -C "$PKG" .
           ls -lh "$TAR"
 
       - name: Upload OSS vendor artifact
         uses: actions/upload-artifact@v6
         with:
-          name: advan-x1-vendor-oss-${{ inputs.storage_mode }}
-          path: advan-x1-vendor-oss-${{ inputs.storage_mode }}.tar.xz
+          name: advan-x1-vendor-oss-${{ inputs.storage_mode || 'twin' }}
+          path: advan-x1-vendor-oss-${{ inputs.storage_mode || 'twin' }}.tar.xz
           if-no-files-found: error
           retention-days: 14
 
       - name: Publish rolling ci-vendor-oss release
-        if: ${{ inputs.publish_release == true }}
+        if: ${{ inputs.publish_release != false }}
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPO: ${{ github.repository }}
         run: |
-          TAR="$GITHUB_WORKSPACE/advan-x1-vendor-oss-${{ inputs.storage_mode }}.tar.xz"
+          TAR="$GITHUB_WORKSPACE/advan-x1-vendor-oss-${{ inputs.storage_mode || 'twin' }}.tar.xz"
           SUM="$GITHUB_WORKSPACE/pkg-vendor/SHA256SUMS.txt"
-          NOTES="Single-step native OSS vendor.img + vendor_dlkm.img with fast C++ HALs & Mesa Panfrost (mode=${{ inputs.storage_mode }}, run ${GITHUB_RUN_ID}, commit ${GITHUB_SHA::7})."
+          NOTES="Single-step native OSS vendor.img + vendor_dlkm.img with fast C++ HALs & Mesa Panfrost (mode=${{ inputs.storage_mode || 'twin' }}, run ${GITHUB_RUN_ID}, commit ${GITHUB_SHA::7})."
           if gh release view ci-vendor-oss -R "$REPO" >/dev/null 2>&1; then
             gh release upload ci-vendor-oss -R "$REPO" "$TAR" "$SUM" --clobber
             gh release edit ci-vendor-oss -R "$REPO" --notes "$NOTES"

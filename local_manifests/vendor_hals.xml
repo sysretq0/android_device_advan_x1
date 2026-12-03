@@ -30,6 +30,7 @@
   <project path="system/server_configurable_flags" name="platform/system/server_configurable_flags" remote="aosp" />
   <project path="system/libcppbor" name="platform/system/libcppbor" remote="aosp" />
   <project path="system/memory/libdmabufheap" name="platform/system/memory/libdmabufheap" remote="aosp" />
+  <project path="hardware/libhardware_legacy" name="platform/hardware/libhardware_legacy" remote="aosp" />
   <project path="system/media" name="platform/system/media" remote="aosp" />
   <project path="system/gatekeeper" name="platform/system/gatekeeper" remote="aosp" />
   <project path="system/keymint" name="platform/system/keymint" remote="aosp" />

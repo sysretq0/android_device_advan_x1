@@ -90,7 +90,7 @@ jobs:
               },
               {
                   "id": "audio",
-                  "targets": "com.android.hardware.audio tinyplay tinycap tinymix",
+                  "targets": "com.android.hardware.audio tinyplay2 tinycap2 tinymix2",
                   "hal_env": "TARGET_AUDIO_HAL=default-aidl TARGET_AUDIO_EFFECT_HAL=none TARGET_AUDIO_POLICY=none",
               },
           ]

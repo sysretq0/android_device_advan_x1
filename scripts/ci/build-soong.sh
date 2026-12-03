@@ -29,6 +29,7 @@ export TARGET_ADVAN_X1_TWIN_STORAGE="${TWIN}"
 HB_PID=$!
 trap 'kill "${HB_PID}" 2>/dev/null || true' EXIT
 
+# shellcheck disable=SC2154
 lunch "lineage_x1_mainline-${aosp_target_release}-userdebug"
 echo "=== Building targets: $* ==="
 m -j"$(nproc)" -k ALLOW_MISSING_DEPENDENCIES=true "$@"
