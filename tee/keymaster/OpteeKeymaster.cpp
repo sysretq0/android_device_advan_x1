@@ -206,6 +206,10 @@ void OpteeKeymaster::AttestKey(const AttestKeyRequest& request, AttestKeyRespons
     ForwardCommand(KM_ATTEST_KEY, request, response);
 }
 
+void OpteeKeymaster::SelfSignCert(const AttestKeyRequest& request, AttestKeyResponse* response) {
+    ForwardCommand(KM_SELF_SIGN_CERT, request, response);
+}
+
 void OpteeKeymaster::UpgradeKey(const UpgradeKeyRequest& request, UpgradeKeyResponse* response) {
     ForwardCommand(KM_UPGRADE_KEY, request, response);
 }

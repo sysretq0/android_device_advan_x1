@@ -89,6 +89,79 @@ void addClientAndAppData(const vector<uint8_t>& clientId, const vector<uint8_t>&
     if (appData.size()) params->push_back(TAG_APPLICATION_DATA, appData.data(), appData.size());
 }
 
+void deleteCreatedKey(keymaster::OpteeKeymaster* impl, const keymaster_key_blob_t& keyBlob) {
+    keymaster::DeleteKeyRequest delReq(impl->message_version());
+    delReq.SetKeyMaterial(keyBlob.key_material, keyBlob.key_material_size);
+    keymaster::DeleteKeyResponse delRsp(impl->message_version());
+    impl->DeleteKey(delReq, &delRsp);
+}
+
+keymaster_error_t populateCertificateChain(keymaster::OpteeKeymaster* impl,
+                                           const vector<KeyParameter>& keyParams,
+                                           const keymaster::AuthorizationSet& enforced,
+                                           const keymaster_key_blob_t& keyBlob,
+                                           const optional<AttestationKey>& attestationKey,
+                                           vector<Certificate>* certChain) {
+    if (!certChain->empty()) {
+        return KM_ERROR_OK;
+    }
+
+    keymaster_algorithm_t alg = KM_ALGORITHM_RSA;
+    if (!enforced.GetTagValue(keymaster::TAG_ALGORITHM, &alg) ||
+        (alg != KM_ALGORITHM_RSA && alg != KM_ALGORITHM_EC)) {
+        return KM_ERROR_OK;
+    }
+
+    if (attestationKey) {
+        deleteCreatedKey(impl, keyBlob);
+        return KM_ERROR_UNIMPLEMENTED;
+    }
+
+    bool hasChallenge = false;
+    vector<KeyParameter> attestParams;
+    for (const auto& param : keyParams) {
+        switch (param.tag) {
+            case Tag::ATTESTATION_CHALLENGE:
+                hasChallenge = true;
+                attestParams.push_back(param);
+                break;
+            case Tag::ATTESTATION_APPLICATION_ID:
+            case Tag::INCLUDE_UNIQUE_ID:
+            case Tag::RESET_SINCE_ID_ROTATION:
+            case Tag::APPLICATION_ID:
+            case Tag::APPLICATION_DATA:
+                attestParams.push_back(param);
+                break;
+            default:
+                break;
+        }
+    }
+
+    keymaster::AttestKeyRequest req(impl->message_version());
+    req.SetKeyMaterial(keyBlob.key_material, keyBlob.key_material_size);
+    req.attest_params.Reinitialize(KmParamSet(attestParams));
+
+    keymaster::AttestKeyResponse rsp(impl->message_version());
+    if (hasChallenge) {
+        impl->AttestKey(req, &rsp);
+        if (rsp.error != KM_ERROR_OK) {
+            deleteCreatedKey(impl, keyBlob);
+            return rsp.error;
+        }
+        *certChain = convertCertificateChain(rsp.certificate_chain);
+        return KM_ERROR_OK;
+    }
+
+    impl->SelfSignCert(req, &rsp);
+    if (rsp.error == KM_ERROR_OK) {
+        *certChain = convertCertificateChain(rsp.certificate_chain);
+    } else if (rsp.error != KM_ERROR_INVALID_ARGUMENT) {
+        deleteCreatedKey(impl, keyBlob);
+        return rsp.error;
+    }
+    return KM_ERROR_OK;
+}
+
 }  // namespace
 
 ScopedAStatus OpteeKeyMintDevice::getHardwareInfo(KeyMintHardwareInfo* info) {
@@ -138,6 +211,10 @@ ScopedAStatus OpteeKeyMintDevice::generateKey(const vector<KeyParameter>& keyPar
     creationResult->keyCharacteristics =
             convertKeyCharacteristics(response.unenforced, response.enforced);
     creationResult->certificateChain = convertCertificateChain(response.certificate_chain);
+    keymaster_error_t certErr = populateCertificateChain(
+            impl_.get(), keyParams, response.enforced, response.key_blob, attestationKey,
+            &creationResult->certificateChain);
+    if (certErr != KM_ERROR_OK) return kmError2ScopedAStatus(certErr);
     return ScopedAStatus::ok();
 }
 
@@ -187,6 +264,10 @@ ScopedAStatus OpteeKeyMintDevice::importKey(const vector<KeyParameter>& keyParam
     creationResult->keyCharacteristics =
             convertKeyCharacteristics(response.unenforced, response.enforced);
     creationResult->certificateChain = convertCertificateChain(response.certificate_chain);
+    keymaster_error_t certErr = populateCertificateChain(
+            impl_.get(), keyParams, response.enforced, response.key_blob, attestationKey,
+            &creationResult->certificateChain);
+    if (certErr != KM_ERROR_OK) return kmError2ScopedAStatus(certErr);
 
     return ScopedAStatus::ok();
 }
@@ -217,6 +298,10 @@ ScopedAStatus OpteeKeyMintDevice::importWrappedKey(const vector<uint8_t>& wrappe
     creationResult->keyCharacteristics =
             convertKeyCharacteristics(response.unenforced, response.enforced);
     creationResult->certificateChain = convertCertificateChain(response.certificate_chain);
+    keymaster_error_t certErr = populateCertificateChain(
+            impl_.get(), unwrappingParams, response.enforced, response.key_blob, std::nullopt,
+            &creationResult->certificateChain);
+    if (certErr != KM_ERROR_OK) return kmError2ScopedAStatus(certErr);
 
     return ScopedAStatus::ok();
 }
