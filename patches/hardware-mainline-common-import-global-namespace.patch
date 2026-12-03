@@ -1,10 +1,17 @@
 --- a/hardware/mainline/common/Android.bp
 +++ b/hardware/mainline/common/Android.bp
-@@ -4,4 +4,7 @@
+@@ -4,4 +4,14 @@
  //
  
  soong_namespace {
-+    // Import global namespace: recovery_stubs provides AndroidGlobalLintChecker
-+    // and lineage-sdk provides org.lineageos.platform-res.
++    // org.lineageos.platform-res lives in the global namespace (lineage-sdk).
 +    imports: ["."],
++}
++
++// recovery_stubs' AndroidGlobalLintChecker sits inside the
++// device/advan/x1_mainline namespace, which this namespace cannot see.
++// Redeclare the empty host stub locally; MainlineAudioSettings' lint
++// dependency then resolves here.
++java_library_host {
++    name: "AndroidGlobalLintChecker",
  }
