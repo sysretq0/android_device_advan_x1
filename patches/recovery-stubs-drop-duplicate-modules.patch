@@ -59,21 +59,42 @@
 -    system_modules: "none",
 -    host_supported: true,
 -}
-@@ -210,6 +152,0 @@
+@@ -165,6 +107,0 @@
+-java_library {
+-    name: "metalava-signature-reader",
+-    sdk_version: "core_current",
+-    system_modules: "none",
+-    host_supported: true,
+-}
+@@ -210,6 +146,0 @@
 -java_library {
 -    name: "kotlin-reflect",
 -    sdk_version: "core_current",
 -    system_modules: "none",
 -    host_supported: true,
 -}
-@@ -234,6 +170,0 @@
+@@ -233,20 +163,0 @@
+-java_library {
 -    name: "ow2-asm-util",
 -    sdk_version: "core_current",
 -    system_modules: "none",
 -    host_supported: true,
 -}
 -java_library {
-@@ -320,12 +250,0 @@
+-    name: "stub-annotations",
+-    // NOTE: sdk_version must stay "none" (not core_current). This module is
+-    // a dependency of the core API stubs chain (core.current.stubs,
+-    // art.module.*.stubs). Setting it to core_current pulls the empty stub
+-    // into that chain and creates a dependency cycle
+-    // (art-module-intra-core-api-stubs-system-modules-lib -> ... ->
+-    // stub-annotations -> core.current.stubs -> ...). The "none" value does
+-    // not trigger the junit/hamcrest API-mismatch error because the core
+-    // stubs modules do not enforce that check on this annotations library.
+-    sdk_version: "none",
+-    system_modules: "none",
+-    host_supported: true,
+-}
+@@ -320,12 +230,0 @@
 -    sdk_version: "core_current",
 -    system_modules: "none",
 -    host_supported: true,
