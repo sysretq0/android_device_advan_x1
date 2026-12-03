@@ -291,6 +291,13 @@
   <project path="external/kotlinx.atomicfu" name="platform/external/kotlinx.atomicfu" remote="aosp" />
   <project path="hardware/lineage/interfaces" name="LineageOS/android_hardware_lineage_interfaces" remote="lineage" />
 
+  <!-- soong_namespace providers imported by hardware/lineage/interfaces/power-libperfmgr/Android.bp.
+       Without these two trees Soong bootstrap dies with:
+       "namespace hardware/google/interfaces does not exist" /
+       "namespace hardware/google/pixel/power-libperfmgr does not exist". -->
+  <project path="hardware/google/interfaces" name="LineageOS/android_hardware_google_interfaces" remote="lineage" />
+  <project path="hardware/google/pixel" name="LineageOS/android_hardware_google_pixel" remote="lineage" />
+
   <!-- mainline/common namespaces -->
   <project path="device/mainline/common" name="android_device_mainline_common" remote="Mainline" />
   <project path="hardware/mainline/common" name="android_hardware_mainline_common" remote="Mainline" />
