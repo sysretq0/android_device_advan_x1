@@ -243,6 +243,11 @@ jobs:
           patch -p1 -d "$GITHUB_WORKSPACE/los/hardware/mainline/common" \
             < "$PATCHES/hardware-mainline-common-disable-bt-audio.patch"
 
+          # The real Kotlin trees from vendor_oss.xml define these modules;
+          # recovery_stubs' empty bootstrap copies collide with them.
+          patch -p1 -d "$GITHUB_WORKSPACE/los" \
+            < "$PATCHES/recovery-stubs-drop-real-kotlin-modules.patch"
+
           patch -p1 -d "$GITHUB_WORKSPACE/los/external/tinyalsa_new" \
             < "$PATCHES/tinyalsa-new-no-ubsan-diag.patch"
 

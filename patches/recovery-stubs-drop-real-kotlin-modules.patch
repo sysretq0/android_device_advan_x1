@@ -1,0 +1,71 @@
+--- a/device/advan/x1_mainline/recovery_stubs/Android.bp
++++ b/device/advan/x1_mainline/recovery_stubs/Android.bp
+@@ -82,36 +82,6 @@
+     system_modules: "none",
+     host_supported: true,
+ }
+-java_library {
+-    name: "kotlin-test",
+-    sdk_version: "core_current",
+-    system_modules: "none",
+-    host_supported: true,
+-}
+-java_library {
+-    name: "kotlin-stdlib",
+-    sdk_version: "core_current",
+-    system_modules: "none",
+-    host_supported: true,
+-}
+-java_library {
+-    name: "kotlin-stdlib-jdk7",
+-    sdk_version: "core_current",
+-    system_modules: "none",
+-    host_supported: true,
+-}
+-java_library {
+-    name: "kotlin-stdlib-jdk8",
+-    sdk_version: "core_current",
+-    system_modules: "none",
+-    host_supported: true,
+-}
+-java_library {
+-    name: "kotlin-annotations",
+-    sdk_version: "core_current",
+-    system_modules: "none",
+-    host_supported: true,
+-}
+ 
+ // Error Prone annotations (java_import in external/error_prone) and the
+ // Error Prone javac plugin, referenced by ahat (art/tools/ahat) via
+@@ -207,12 +177,6 @@
+ // (SystemUI's Kotlin DI framework). SystemUI is not built for recovery.
+ // An empty stub satisfies bootstrap, consistent with the other
+ // kotlin-* stubs above.
+-java_library {
+-    name: "kotlin-reflect",
+-    sdk_version: "core_current",
+-    system_modules: "none",
+-    host_supported: true,
+-}
+ 
+ // jna-prebuilt is the Java Native Access prebuilt library
+ // (external/jna), used only by aoa-helper (a TradeFederation helper for
+@@ -320,18 +284,6 @@
+     sdk_version: "core_current",
+     system_modules: "none",
+     host_supported: true,
+-}
+-java_library {
+-    name: "kotlinx_coroutines",
+-    sdk_version: "core_current",
+-    system_modules: "none",
+-    host_supported: true,
+-}
+-java_library {
+-    name: "kotlinc-trove4j",
+-    sdk_version: "core_current",
+-    system_modules: "none",
+-    host_supported: true,
+ }
+ 
+ // KSP (Kotlin Symbol Processing) libraries, used by kotlin-ksp-client-lib
