@@ -299,6 +299,9 @@
   <project path="hardware/google/pixel" name="LineageOS/android_hardware_google_pixel" remote="lineage" />
   <!-- org.lineageos.platform-res, injected by LineageOS SDK context into every module_current app -->
   <project path="lineage-sdk" name="LineageOS/android_lineage-sdk" remote="lineage" />
+  <!-- host jarjar (Soong jarjar steps) + its ow2-asm dependency -->
+  <project path="external/jarjar" name="platform/external/jarjar" remote="aosp" />
+  <project path="external/ow2-asm" name="platform/external/ow2-asm" remote="aosp" />
 
   <!-- mainline/common namespaces -->
   <project path="device/mainline/common" name="android_device_mainline_common" remote="Mainline" />

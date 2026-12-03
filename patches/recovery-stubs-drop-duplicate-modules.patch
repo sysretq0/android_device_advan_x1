@@ -4,7 +4,31 @@
 -java_library_host {
 -    name: "AndroidGlobalLintChecker",
 -}
-@@ -85,30 +81,0 @@
+@@ -61,54 +57,0 @@
+-java_library {
+-    name: "ow2-asm",
+-    sdk_version: "core_current",
+-    system_modules: "none",
+-    host_supported: true,
+-}
+-java_library {
+-    name: "ow2-asm-analysis",
+-    sdk_version: "core_current",
+-    system_modules: "none",
+-    host_supported: true,
+-}
+-java_library {
+-    name: "ow2-asm-commons",
+-    sdk_version: "core_current",
+-    system_modules: "none",
+-    host_supported: true,
+-}
+-java_library {
+-    name: "ow2-asm-tree",
+-    sdk_version: "core_current",
+-    system_modules: "none",
+-    host_supported: true,
+-}
 -java_library {
 -    name: "kotlin-test",
 -    sdk_version: "core_current",
@@ -35,14 +59,21 @@
 -    system_modules: "none",
 -    host_supported: true,
 -}
-@@ -210,6 +176,0 @@
+@@ -210,6 +152,0 @@
 -java_library {
 -    name: "kotlin-reflect",
 -    sdk_version: "core_current",
 -    system_modules: "none",
 -    host_supported: true,
 -}
-@@ -320,12 +280,0 @@
+@@ -234,6 +170,0 @@
+-    name: "ow2-asm-util",
+-    sdk_version: "core_current",
+-    system_modules: "none",
+-    host_supported: true,
+-}
+-java_library {
+@@ -320,12 +250,0 @@
 -    sdk_version: "core_current",
 -    system_modules: "none",
 -    host_supported: true,
