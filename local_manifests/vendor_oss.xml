@@ -310,6 +310,8 @@
   <project path="external/gson" name="platform/external/gson" remote="aosp" />
   <project path="external/jsr305" name="platform/external/jsr305" remote="aosp" />
   <project path="external/error_prone" name="platform/external/error_prone" remote="aosp" />
+  <!-- all_android_tools_deploy.jar used by the APEX app resource busybox -->
+  <project path="prebuilts/bazel/common" name="platform/prebuilts/bazel/common" remote="aosp" />
 
   <!-- mainline/common namespaces -->
   <project path="device/mainline/common" name="android_device_mainline_common" remote="Mainline" />
