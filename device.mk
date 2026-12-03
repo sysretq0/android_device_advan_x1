@@ -71,9 +71,15 @@ PRODUCT_PACKAGES += \
     modules.load.normal \
     zram.rc
 
-# Minimal Stage 1-4 core hardware descriptor (add subsystem XMLs in Stage 5-6)
+# Core hardware + telephony/IMS feature descriptors:
+# Android 17 SystemUI MobileConnectionsRepository eagerly injects ImsManager
+# and CarrierConfigManager via Dagger; without telephony.subscription +
+# telephony.ims features, SystemServiceRegistry returns null and SystemUI
+# crash-loops every 500ms, preventing KeyguardService/bootanim exit.
 PRODUCT_COPY_FILES += \
-    frameworks/native/data/etc/handheld_core_hardware.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/handheld_core_hardware.xml
+    frameworks/native/data/etc/handheld_core_hardware.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/handheld_core_hardware.xml \
+    frameworks/native/data/etc/android.hardware.telephony.subscription.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.telephony.subscription.xml \
+    frameworks/native/data/etc/android.hardware.telephony.ims.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.telephony.ims.xml
 
 # Audio policy XML for default-aidl (primary + r_submix, no BT/USB dependency yet)
 ifeq ($(TARGET_AUDIO_HAL),default-aidl)
