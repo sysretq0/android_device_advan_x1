@@ -4,7 +4,13 @@
 -java_library_host {
 -    name: "AndroidGlobalLintChecker",
 -}
-@@ -61,54 +57,0 @@
+@@ -55,60 +51,0 @@
+-java_library {
+-    name: "jsr305",
+-    sdk_version: "core_current",
+-    system_modules: "none",
+-    host_supported: true,
+-}
 -java_library {
 -    name: "ow2-asm",
 -    sdk_version: "core_current",
@@ -59,21 +65,28 @@
 -    system_modules: "none",
 -    host_supported: true,
 -}
-@@ -165,6 +107,0 @@
+@@ -121,6 +57,0 @@
+-java_library {
+-    name: "error_prone_annotations",
+-    sdk_version: "core_current",
+-    system_modules: "none",
+-    host_supported: true,
+-}
+@@ -165,6 +95,0 @@
 -java_library {
 -    name: "metalava-signature-reader",
 -    sdk_version: "core_current",
 -    system_modules: "none",
 -    host_supported: true,
 -}
-@@ -210,6 +146,0 @@
+@@ -210,6 +134,0 @@
 -java_library {
 -    name: "kotlin-reflect",
 -    sdk_version: "core_current",
 -    system_modules: "none",
 -    host_supported: true,
 -}
-@@ -233,20 +163,0 @@
+@@ -233,20 +151,0 @@
 -java_library {
 -    name: "ow2-asm-util",
 -    sdk_version: "core_current",
@@ -94,11 +107,7 @@
 -    system_modules: "none",
 -    host_supported: true,
 -}
-@@ -320,12 +230,0 @@
--    sdk_version: "core_current",
--    system_modules: "none",
--    host_supported: true,
--}
+@@ -324,12 +222,0 @@
 -java_library {
 -    name: "kotlinx_coroutines",
 -    sdk_version: "core_current",
@@ -107,3 +116,27 @@
 -}
 -java_library {
 -    name: "kotlinc-trove4j",
+-    sdk_version: "core_current",
+-    system_modules: "none",
+-    host_supported: true,
+-}
+@@ -495,6 +381,0 @@
+-java_library {
+-    name: "gson",
+-    sdk_version: "core_current",
+-    system_modules: "none",
+-    host_supported: true,
+-}
+@@ -1517,12 +1397,0 @@
+-java_library {
+-    name: "guava",
+-    srcs: [
+-        "guava_stub/com/google/common/base/Preconditions.java",
+-        "guava_stub/com/google/common/base/Throwables.java",
+-        "guava_stub/com/google/common/collect/ImmutableList.java",
+-        "guava_stub/com/google/common/io/Files.java",
+-    ],
+-    sdk_version: "core_current",
+-    system_modules: "none",
+-    host_supported: true,
+-}

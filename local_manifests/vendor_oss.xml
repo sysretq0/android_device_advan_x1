@@ -304,6 +304,12 @@
   <project path="external/ow2-asm" name="platform/external/ow2-asm" remote="aosp" />
   <!-- host metalava (API/stubs generation) -->
   <project path="tools/metalava" name="platform/tools/metalava" remote="aosp" />
+  <!-- manifest-merger host binary + guava/gson/jsr305/error_prone deps -->
+  <project path="prebuilts/manifest-merger" name="platform/prebuilts/manifest-merger" remote="aosp" />
+  <project path="external/guava" name="platform/external/guava" remote="aosp" />
+  <project path="external/gson" name="platform/external/gson" remote="aosp" />
+  <project path="external/jsr305" name="platform/external/jsr305" remote="aosp" />
+  <project path="external/error_prone" name="platform/external/error_prone" remote="aosp" />
 
   <!-- mainline/common namespaces -->
   <project path="device/mainline/common" name="android_device_mainline_common" remote="Mainline" />
