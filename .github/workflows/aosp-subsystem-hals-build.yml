@@ -273,7 +273,7 @@ jobs:
           patch -p1 -d "$GITHUB_WORKSPACE/los" < "$GITHUB_WORKSPACE/los/device/advan/x1_mainline/patches/hardware-mainline-common-import-global-namespace.patch"
           # The real Kotlin trees from vendor_oss.xml define these modules;
           # recovery_stubs' empty bootstrap copies collide with them.
-          patch -p1 -d "$GITHUB_WORKSPACE/los" < "$GITHUB_WORKSPACE/los/device/advan/x1_mainline/patches/recovery-stubs-drop-real-kotlin-modules.patch"
+          patch -p1 -d "$GITHUB_WORKSPACE/los" < "$GITHUB_WORKSPACE/los/device/advan/x1_mainline/patches/recovery-stubs-drop-duplicate-modules.patch"
           patch -p1 -d "$GITHUB_WORKSPACE/los/build/make" < "$GITHUB_WORKSPACE/los/device/advan/x1_mainline/patches/build-make-no-audiopreprocessing.patch"
           patch -p1 -d "$GITHUB_WORKSPACE/los/external/tinyalsa_new" < "$GITHUB_WORKSPACE/los/device/advan/x1_mainline/patches/tinyalsa-new-no-ubsan-diag.patch"
 
