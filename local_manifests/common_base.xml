@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-  Slim manifest for the x1_mainline split OSS vendor-hals CI job (+4 repos over recovery_minimal.xml).
+  Shared common minimal manifest for all x1_mainline slim CI builds (boot/vendor_boot and base vendor).
 
   Project list derived from the TWRP minimal manifest (content only), remapped
   to the branches this device actually builds against: LineageOS 24 / AOSP 17
@@ -79,10 +79,6 @@
   <project path="system/bpf" name="platform/system/bpf" remote="aosp" />
   <!-- elfutils_transitive_defaults required by ART test defaults -->
   <project path="external/elfutils" name="platform/external/elfutils" remote="aosp" />
-  <!-- vendorimage validates audio_policy_configuration.xml with the xmllint
-       host tool (cc_binary_host in external/libxml2); external/icu already
-       provides its libicu18n/libicuuc host shared libs. -->
-  <project path="external/libxml2" name="platform/external/libxml2" remote="aosp" />
   <!-- ART core stubs required by Soong core-libraries -->
   <project path="libcore" name="platform/libcore" remote="aosp" />
   <!-- ART core library stubs required by Soong core-libraries -->
@@ -241,77 +237,6 @@
   <project path="system/libziparchive" name="platform/system/libziparchive" remote="aosp" />
   <project path="system/update_engine" name="platform/system/update_engine" remote="aosp" />
   <project path="system/vold" name="platform/system/vold" remote="aosp" />
-
-
-  <!-- Stage 6a OSS Vendor HAL + native in-tree Mesa Panfrost closure -->
-  <project path="external/libdrm-upstream" name="android_external_libdrm-upstream" remote="Mainline" />
-  <project path="external/libdisplay-info-upstream" name="LineageOS/android_external_libdisplay-info-upstream" remote="lineage" />
-  <project path="external/drm_hwcomposer-upstream" name="android_external_drm_hwcomposer-upstream" remote="Mainline" />
-  <project path="external/mesa" name="android_external_mesa" remote="Mainline" />
-  <project path="prebuilts/mesa-build-dep" name="android_prebuilts_mesa-build-dep" remote="Mainline" />
-  <project path="external/minigbm-upstream" name="android_external_minigbm-upstream" remote="Mainline" />
-  <!-- vendor_dlkmimage packaging needs the depmod host tool (cc_binary_host
-       "depmod" + static "libkmod") from external/kmod to generate modules.dep. -->
-  <project path="external/kmod" name="platform/external/kmod" remote="aosp" />
-  <!-- Stage 6a vendor HAL + APEX link/compile closure:
-       expat (aapt2), jsmn (clearkey DRM), eigen + libdivsufsort (bsdiff),
-       scrypt (SoftGateKeeper), speex (libaudioutils), vixl (libdex2oatd),
-       python/six (libprotobuf-python), dalvik (dexdeps), tools/apksig (SignApk),
-       incremental_delivery (libandroidfw), server_configurable_flags,
-       libcppbor (keymint/gatekeeper), libdmabufheap (minigbm),
-       system/media (libaudio_system_headers / system/audio.h). -->
-  <project path="external/expat" name="platform/external/expat" remote="aosp" />
-  <project path="external/jsmn" name="platform/external/jsmn" remote="aosp" />
-  <project path="external/eigen" name="platform/external/eigen" remote="aosp" />
-  <project path="external/libdivsufsort" name="platform/external/libdivsufsort" remote="aosp" />
-  <project path="external/scrypt" name="platform/external/scrypt" remote="aosp" />
-  <project path="external/speex" name="platform/external/speex" remote="aosp" />
-  <project path="external/tinyalsa_new" name="platform/external/tinyalsa_new" remote="aosp" />
-  <project path="external/vixl" name="platform/external/vixl" remote="aosp" />
-  <project path="external/dlmalloc" name="platform/external/dlmalloc" remote="aosp" />
-  <project path="external/cpu_features" name="platform/external/cpu_features" remote="aosp" />
-  <project path="external/python/six" name="platform/external/python/six" remote="aosp" />
-  <project path="dalvik" name="platform/dalvik" remote="aosp" />
-  <project path="tools/apksig" name="platform/tools/apksig" remote="aosp" />
-  <project path="system/incremental_delivery" name="platform/system/incremental_delivery" remote="aosp" />
-  <project path="system/server_configurable_flags" name="platform/system/server_configurable_flags" remote="aosp" />
-  <project path="system/libcppbor" name="platform/system/libcppbor" remote="aosp" />
-  <project path="system/memory/libdmabufheap" name="platform/system/memory/libdmabufheap" remote="aosp" />
-  <project path="system/media" name="platform/system/media" remote="aosp" />
-  <project path="system/gatekeeper" name="platform/system/gatekeeper" remote="aosp" />
-  <project path="system/keymint" name="platform/system/keymint" remote="aosp" />
-  <project path="system/security" name="LineageOS/android_system_security" remote="lineage" />
-
-  <!-- Stage 6c mainline Audio HAL (alsa-lib + alsa-ucm-conf + MainlineAudioSettings Kotlin/Coroutines)
-       & Lineage light HAL (backlight brightness slider) -->
-  <project path="external/mainline-hw-deps/alsa-lib" name="android_external_alsa-lib" remote="Mainline" />
-  <project path="external/mainline-hw-deps/alsa-ucm-conf" name="android_external_alsa-ucm-conf" remote="Mainline" />
-  <project path="external/kotlinc" name="platform/external/kotlinc" remote="aosp" />
-  <project path="external/kotlinx.coroutines" name="platform/external/kotlinx.coroutines" remote="aosp" />
-  <project path="external/kotlinx.atomicfu" name="platform/external/kotlinx.atomicfu" remote="aosp" />
-  <project path="hardware/lineage/interfaces" name="LineageOS/android_hardware_lineage_interfaces" remote="lineage" />
-
-  <!-- soong_namespace providers imported by hardware/lineage/interfaces/power-libperfmgr/Android.bp.
-       Without these two trees Soong bootstrap dies with:
-       "namespace hardware/google/interfaces does not exist" /
-       "namespace hardware/google/pixel/power-libperfmgr does not exist". -->
-  <project path="hardware/google/interfaces" name="LineageOS/android_hardware_google_interfaces" remote="lineage" />
-  <project path="hardware/google/pixel" name="LineageOS/android_hardware_google_pixel" remote="lineage" />
-  <!-- org.lineageos.platform-res, injected by LineageOS SDK context into every module_current app -->
-  <project path="lineage-sdk" name="LineageOS/android_lineage-sdk" remote="lineage" />
-  <!-- host jarjar (Soong jarjar steps) + its ow2-asm dependency -->
-  <project path="external/jarjar" name="platform/external/jarjar" remote="aosp" />
-  <project path="external/ow2-asm" name="platform/external/ow2-asm" remote="aosp" />
-  <!-- host metalava (API/stubs generation) -->
-  <project path="tools/metalava" name="platform/tools/metalava" remote="aosp" />
-  <!-- manifest-merger host binary + guava/gson/jsr305/error_prone deps -->
-  <project path="prebuilts/manifest-merger" name="platform/prebuilts/manifest-merger" remote="aosp" />
-  <project path="external/guava" name="platform/external/guava" remote="aosp" />
-  <project path="external/gson" name="platform/external/gson" remote="aosp" />
-  <project path="external/jsr305" name="platform/external/jsr305" remote="aosp" />
-  <project path="external/error_prone" name="platform/external/error_prone" remote="aosp" />
-  <!-- all_android_tools_deploy.jar used by the APEX app resource busybox -->
-  <project path="prebuilts/bazel/common" name="platform/prebuilts/bazel/common" remote="aosp" />
 
   <!-- mainline/common namespaces -->
   <project path="device/mainline/common" name="android_device_mainline_common" remote="Mainline" />

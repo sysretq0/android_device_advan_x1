@@ -43,7 +43,7 @@ jobs:
 
       - name: Run shellcheck on helper scripts
         run: |
-          shellcheck scripts/*.sh
+          shellcheck scripts/*.sh scripts/ci/*.sh
 
       - name: Run upstream mainline/common check_sepolicy.py
         run: |

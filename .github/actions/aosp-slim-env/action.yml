@@ -1,0 +1,244 @@
+name: 'Setup AOSP / LineageOS 24 Slim Build Environment'
+description: 'Shared runner disk reclaim, swap/zram, apt tools, pinned Google Clang, repo sync, and minimal-tree patches.'
+
+inputs:
+  fastfree_target_gb:
+    description: 'Disk space target (GiB) to reclaim via scripts/fastfree.py'
+    required: false
+    default: '45'
+  with_vendor_hals:
+    description: 'Layer vendor_hals.xml and apply vendor C++ HAL compatibility patches'
+    required: false
+    default: 'false'
+  storage_mode:
+    description: 'Fstab storage mode (twin or pristine)'
+    required: false
+    default: 'twin'
+  kernel_tarball_url:
+    description: 'Optional URL to advan-x1-aosp-kernel.tar.xz'
+    required: false
+    default: ''
+  use_ccache:
+    description: 'Enable ccache'
+    required: false
+    default: 'true'
+  ccache_key_id:
+    description: 'Cache key identifier (e.g. recovery, vendor-slim, subsys-light)'
+    required: true
+  clang_version:
+    description: 'Pinned Google Clang version shared with kernel CI'
+    required: false
+    default: 'r614150'
+
+outputs:
+  ccache-hit:
+    description: 'Whether ccache exact key matched'
+    value: ${{ steps.ccache-restore.outputs.cache-hit }}
+
+runs:
+  using: 'composite'
+  steps:
+    - name: Free disk space first (fastfree scorch)
+      shell: bash
+      run: |
+        sudo python3 "$GITHUB_WORKSPACE/scripts/fastfree.py" scorch --target-gb "${{ inputs.fastfree_target_gb }}"
+
+    - name: Configure swap space (24 GiB disk fallback, pri=10)
+      uses: pierotofy/set-swap-space@master
+      with:
+        swap-size-gb: 24
+
+    - name: Enable zram (12 GiB zstd, pri=100) ahead of disk swap
+      shell: bash
+      run: |
+        if swapon --show=NAME --noheadings | grep -qx '/swapfile'; then
+          sudo swapoff /swapfile
+          sudo swapon -p 10 /swapfile
+        fi
+        if sudo modprobe zram num_devices=1 2>/dev/null; then
+          echo zstd | sudo tee /sys/block/zram0/comp_algorithm >/dev/null || true
+          echo 12G | sudo tee /sys/block/zram0/disksize >/dev/null
+          sudo mkswap /dev/zram0
+          sudo swapon -p 100 /dev/zram0
+          sudo sysctl -w vm.page-cluster=0 >/dev/null || true
+        else
+          echo "zram kernel module unavailable; using disk swap only"
+        fi
+        swapon --show
+        free -h
+
+    - name: Install Android build dependencies & repo tool
+      shell: bash
+      run: |
+        echo 'Acquire::ForceIPv4 "true";' | sudo tee /etc/apt/apt.conf.d/99force-ipv4
+        echo 'Acquire::http::Pipeline-Depth "0";' | sudo tee -a /etc/apt/apt.conf.d/99force-ipv4
+        if [ -f /etc/apt/apt-mirrors.txt ]; then
+          printf 'http://azure.archive.ubuntu.com/ubuntu\tpriority:1\nhttps://archive.ubuntu.com/ubuntu\tpriority:2\n' | sudo tee /etc/apt/apt-mirrors.txt
+        fi
+        sudo sed -i 's|mirror+file:/etc/apt/apt-mirrors.txt|http://azure.archive.ubuntu.com/ubuntu|g' /etc/apt/sources.list.d/ubuntu.sources 2>/dev/null || true
+        sudo sed -i 's|http://.*ec2.archive.ubuntu.com/ubuntu|http://azure.archive.ubuntu.com/ubuntu|g' /etc/apt/sources.list.d/* /etc/apt/sources.list /etc/apt/apt-mirrors.txt 2>/dev/null || true
+        sudo find /etc/apt/sources.list.d/ -type f ! -name "*ubuntu*" -delete 2>/dev/null || true
+
+        EXTRA_PKGS=""
+        if [ "${{ inputs.with_vendor_hals }}" = "true" ]; then
+          EXTRA_PKGS="meson ninja-build pkg-config python3-mako python3-yaml python3-ply glslang-tools android-sdk-libsparse-utils e2fsprogs file"
+        fi
+
+        sudo apt-get -o Acquire::Retries="3" update -qq
+        DEBIAN_FRONTEND=noninteractive sudo apt-get -o Acquire::Retries="3" install -y --no-install-recommends \
+          ccache device-tree-compiler g++-multilib gcc-multilib git-lfs \
+          kmod lib32ncurses-dev lib32z1-dev libelf-dev libncurses-dev \
+          libxml2-utils lz4 python-is-python3 $EXTRA_PKGS
+
+        mkdir -p "$HOME/bin"
+        curl -fsSL https://storage.googleapis.com/git-repo-downloads/repo -o "$HOME/bin/repo"
+        chmod +x "$HOME/bin/repo"
+        sudo ln -sf "$HOME/bin/repo" /usr/local/bin/repo
+        git config --global user.name "sysretq0"
+        git config --global user.email "324514544+sysretq0@users.noreply.github.com"
+        git config --global color.ui false
+
+    - name: Restore full Google Clang cache (with libc++)
+      id: clang-cache
+      uses: actions/cache/restore@v6
+      with:
+        path: toolchain/clang-${{ inputs.clang_version }}
+        key: aosp-clang-${{ inputs.clang_version }}-full-${{ runner.os }}
+
+    - name: Setup Google Clang (full, with libc++)
+      shell: bash
+      env:
+        CLANG_VERSION: ${{ inputs.clang_version }}
+        TOOLCHAIN_ROOT: ${{ github.workspace }}/toolchain
+      run: |
+        TOOL_SCRIPT="$RUNNER_TEMP/setup-google-clang.sh"
+        curl -fsSL --retry 3 \
+          https://raw.githubusercontent.com/sysretq0/advan-x1-android-mainline/main/scripts/setup-google-clang.sh \
+          -o "$TOOL_SCRIPT"
+        chmod +x "$TOOL_SCRIPT"
+        CLANG_DIR="$("$TOOL_SCRIPT")"
+        echo "$CLANG_DIR/bin" >> "$GITHUB_PATH"
+        echo "CLANG_DIR=$CLANG_DIR" >> "$GITHUB_ENV"
+        echo "CLANG_VERSION=${{ inputs.clang_version }}" >> "$GITHUB_ENV"
+        echo "LLVM_PREBUILTS_VERSION=clang-${{ inputs.clang_version }}" >> "$GITHUB_ENV"
+        "$CLANG_DIR/bin/clang" --version | head -n 2
+        test -f "$CLANG_DIR/android_libc++/platform/aarch64/lib/libc++_static.a" \
+          || { echo "FATAL: cached Clang is missing libc++_static.a"; exit 1; }
+
+    - name: Save full Google Clang cache
+      if: ${{ steps.clang-cache.outputs.cache-hit != 'true' }}
+      uses: actions/cache/save@v6
+      with:
+        path: toolchain/clang-${{ inputs.clang_version }}
+        key: aosp-clang-${{ inputs.clang_version }}-full-${{ runner.os }}
+
+    - name: Restore ccache
+      id: ccache-restore
+      if: ${{ inputs.use_ccache == 'true' }}
+      uses: actions/cache/restore@v6
+      with:
+        path: ~/.cache/ccache
+        key: ccache-los24-${{ inputs.ccache_key_id }}-${{ runner.os }}-${{ github.ref_name }}-${{ github.sha }}
+        restore-keys: |
+          ccache-los24-${{ inputs.ccache_key_id }}-${{ runner.os }}-${{ github.ref_name }}-
+          ccache-los24-${{ inputs.ccache_key_id }}-${{ runner.os }}-
+          ccache-los24-vendor-slim-${{ runner.os }}-
+          ccache-los24-recovery-${{ runner.os }}-
+
+    - name: Configure ccache
+      shell: bash
+      run: |
+        if [ "${{ inputs.use_ccache }}" = "true" ]; then
+          mkdir -p ~/.cache/ccache
+          ccache --set-config=max_size=4.5G
+          ccache --set-config=compression=true
+          ccache --set-config=compression_level=6
+          ccache --set-config=base_dir="$GITHUB_WORKSPACE/los"
+          ccache --set-config=compiler_check="%compiler% --version"
+          ccache --set-config=sloppiness=time_macros,include_file_mtime,file_macro
+          ccache -z
+          echo "USE_CCACHE=1" >> "$GITHUB_ENV"
+          echo "CCACHE_EXEC=/usr/bin/ccache" >> "$GITHUB_ENV"
+          echo "CCACHE_DIR=$HOME/.cache/ccache" >> "$GITHUB_ENV"
+          echo "CCACHE_BASEDIR=$GITHUB_WORKSPACE/los" >> "$GITHUB_ENV"
+          echo "CCACHE_NOHASHDIR=true" >> "$GITHUB_ENV"
+          ccache -s
+        fi
+
+    - name: Sync layered x1_mainline slim manifest
+      shell: bash
+      run: |
+        mkdir -p "$GITHUB_WORKSPACE/los/.repo/local_manifests"
+        cd "$GITHUB_WORKSPACE/los"
+
+        timeout 300 repo init --depth=1 --partial-clone --clone-filter=blob:none \
+          -u https://github.com/sysretq0/android_device_advan_x1.git \
+          -m local_manifests/common_base.xml -b main
+
+        if [ "${{ inputs.with_vendor_hals }}" = "true" ]; then
+          cp -f "$GITHUB_WORKSPACE/local_manifests/vendor_hals.xml" \
+            "$GITHUB_WORKSPACE/los/.repo/local_manifests/vendor_hals.xml"
+        else
+          rm -f "$GITHUB_WORKSPACE/los/.repo/local_manifests/vendor_hals.xml"
+        fi
+
+        timeout 900 repo sync -c --no-tags --no-clone-bundle -j"$(nproc)" --fail-fast || \
+          timeout 900 repo sync -c --no-tags --no-clone-bundle -j2
+        df -h
+
+    - name: Setup libc++ overlay, fstab mode, compatibility patches & kernel
+      shell: bash
+      env:
+        KERNEL_RELEASE_URL: ${{ inputs.kernel_tarball_url }}
+      run: |
+        python3 - <<'PY'
+        import os, shutil
+
+        top = os.path.join(os.environ["GITHUB_WORKSPACE"], "los")
+        src = os.path.join(top, "device/advan/x1_mainline/clang_overlay")
+        dst = os.path.join(top, "prebuilts/clang/host/linux-x86")
+        os.makedirs(os.path.join(dst, "soong"), exist_ok=True)
+        for name, target in (
+            ("Android.bp.in", "Android.bp"),
+            ("soong/Android.bp.in", "soong/Android.bp"),
+            ("soong/clangprebuilts.go", "soong/clangprebuilts.go"),
+        ):
+            shutil.copyfile(os.path.join(src, name), os.path.join(dst, target))
+        link = os.path.join(dst, "clang-" + os.environ["CLANG_VERSION"])
+        if os.path.lexists(link):
+            os.unlink(link)
+        os.symlink(os.environ["CLANG_DIR"], link)
+        assert os.path.isfile(os.path.join(
+            link, "android_libc++/platform/aarch64/lib/libc++_static.a"))
+        print("libc++ overlay ready:", link)
+        PY
+
+        BP="$GITHUB_WORKSPACE/los/device/advan/x1_mainline/configs/fstab/Android.bp"
+        if [ "${{ inputs.storage_mode }}" = "pristine" ]; then
+          sed -i 's|src: "fstab.mt6789.twin"|src: "fstab.mt6789"|' "$BP"
+        fi
+        grep -n 'src:' "$BP"
+
+        PATCHES="$GITHUB_WORKSPACE/los/device/advan/x1_mainline/patches"
+
+        cd "$GITHUB_WORKSPACE/los/system/sepolicy"
+        git apply --check "$PATCHES/sepolicy-non-fuzz.patch"
+        git apply "$PATCHES/sepolicy-non-fuzz.patch"
+
+        patch -p1 -d "$GITHUB_WORKSPACE/los" < "$PATCHES/no-errorprone.patch"
+        patch -p1 -d "$GITHUB_WORKSPACE/los/vendor/lineage" < "$PATCHES/vendor-lineage-no-zstd.patch"
+        patch -p1 -d "$GITHUB_WORKSPACE/los/system/core" < "$PATCHES/system-core-libsysutils-recovery.patch"
+        patch -p1 -d "$GITHUB_WORKSPACE/los/system/unwinding" < "$PATCHES/system-unwinding-demangle.patch"
+
+        if [ "${{ inputs.with_vendor_hals }}" = "true" ]; then
+          patch -p1 -d "$GITHUB_WORKSPACE/los/hardware/interfaces" < "$PATCHES/health-loop-properties-include.patch"
+          patch -p1 -d "$GITHUB_WORKSPACE/los/hardware/interfaces" < "$PATCHES/hardware-interfaces-audio-aidl-minimal.patch"
+          patch -p1 -d "$GITHUB_WORKSPACE/los/external/tinyalsa_new" < "$PATCHES/tinyalsa-new-no-ubsan-diag.patch"
+          patch -p1 -d "$GITHUB_WORKSPACE/los/build/make" < "$PATCHES/build-make-no-audiopreprocessing.patch"
+        fi
+
+        cd "$GITHUB_WORKSPACE/los"
+        if [ -z "${KERNEL_RELEASE_URL:-}" ]; then
+          unset KERNEL_RELEASE_URL
+        fi
+        ./device/advan/x1_mainline/scripts/fetch-kernel.sh

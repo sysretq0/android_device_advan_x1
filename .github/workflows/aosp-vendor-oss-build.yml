@@ -1,341 +1,115 @@
 name: Build AOSP OSS Vendor (LineageOS 24 / Single-Step Native)
 
 on:
+  push:
+    branches: [ main ]
+    paths:
+      - 'BoardConfig.mk'
+      - 'device.mk'
+      - 'lineage_x1_mainline.mk'
+      - 'aosp_x1_mainline.mk'
+      - 'stubs/**'
+      - 'configs/**'
+      - 'properties/**'
+      - 'sepolicy/**'
+      - 'patches/**'
+      - 'local_manifests/common_base.xml'
+      - 'local_manifests/vendor_hals.xml'
+      - '.github/actions/aosp-slim-env/**'
+      - '.github/workflows/aosp-vendor-oss-build.yml'
   workflow_dispatch:
     inputs:
-      storage_mode:
-        description: "Fstab storage mode: twin (isolated twinmeta/twindata) or pristine (stock userdata)"
+      kernel_tarball_url:
+        description: 'Optional URL to advan-x1-aosp-kernel.tar.xz (default: rolling ci-bringup release)'
         required: false
-        default: "twin"
+        default: ''
+      storage_mode:
+        description: 'Fstab storage mode: twin (isolated twinmeta/twindata) or pristine (stock userdata)'
+        required: false
+        default: 'twin'
         type: choice
         options:
           - twin
           - pristine
       targets:
-        description: "Make targets to build"
+        description: 'Vendor make targets (single-step native build)'
         required: false
-        default: "vendorimage vendor_dlkmimage"
-      kernel_tarball_url:
-        description: "Optional override URL for kernel tarball (defaults to ci-bringup latest)"
-        required: false
-        default: ""
+        default: 'vendorimage vendor_dlkmimage'
       use_ccache:
-        description: "Enable ccache (restores warm recovery/vendor ccache)"
+        description: 'Enable ccache'
         required: false
         default: true
         type: boolean
       publish_release:
-        description: "Publish vendor.img + vendor_dlkm.img to rolling release ci-vendor-oss"
+        description: 'Publish to rolling ci-vendor-oss release'
         required: false
         default: true
         type: boolean
 
 concurrency:
   group: aosp-vendor-oss-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
-  # ---------------------------------------------------------------------------
-  # Single-step native AOSP / LineageOS 24 OSS Vendor build:
-  # Compiles Mesa Panfrost (in-tree Meson via external/mesa + mesa-build-dep),
-  # minigbm-upstream, drm_hwcomposer, health, boot, keymint, gatekeeper,
-  # vendor sepolicy, and vendor_dlkm directly into vendor.img + vendor_dlkm.img.
-  # Uses 12 GiB zram (zstd, pri=100) ahead of 24 GiB disk swap + m -j$(nproc).
-  # ---------------------------------------------------------------------------
   build-vendor:
     runs-on: ubuntu-latest
     timeout-minutes: 120
     permissions:
       contents: write
-    env:
-      CLANG_VERSION: r614150
-      TOOLCHAIN_ROOT: ${{ github.workspace }}/toolchain
+      actions: write
 
     steps:
-      - name: Checkout device tree (for scripts)
+      - name: Checkout device tree
         uses: actions/checkout@v6
 
-      - name: Free disk space first (fastfree scorch, 50 GiB target)
-        timeout-minutes: 10
-        run: |
-          sudo python3 "$GITHUB_WORKSPACE/scripts/fastfree.py" scorch --target-gb 50
-
-      - name: Configure swap space (24 GiB disk fallback, pri=10)
-        uses: pierotofy/set-swap-space@master
+      - name: Setup common AOSP slim build environment
+        id: setup-env
+        uses: ./.github/actions/aosp-slim-env
         with:
-          swap-size-gb: 24
+          fastfree_target_gb: '50'
+          with_vendor_hals: 'true'
+          storage_mode: ${{ inputs.storage_mode }}
+          kernel_tarball_url: ${{ inputs.kernel_tarball_url }}
+          use_ccache: ${{ inputs.use_ccache }}
+          ccache_key_id: vendor-slim
 
-      - name: Enable zram (12 GiB zstd, pri=100) ahead of disk swap
-        run: |
-          if swapon --show=NAME --noheadings | grep -qx '/swapfile'; then
-            sudo swapoff /swapfile
-            sudo swapon -p 10 /swapfile
-          fi
-          if sudo modprobe zram num_devices=1 2>/dev/null; then
-            echo zstd | sudo tee /sys/block/zram0/comp_algorithm >/dev/null || true
-            echo 12G | sudo tee /sys/block/zram0/disksize >/dev/null
-            sudo mkswap /dev/zram0
-            sudo swapon -p 100 /dev/zram0
-            sudo sysctl -w vm.page-cluster=0 >/dev/null || true
-          else
-            echo "zram kernel module unavailable; using disk swap only"
-          fi
-          swapon --show
-          free -h
-
-      - name: Install Android + Mesa build dependencies & repo tool
-        timeout-minutes: 10
-        run: |
-          echo 'Acquire::ForceIPv4 "true";' | sudo tee /etc/apt/apt.conf.d/99force-ipv4
-          echo 'Acquire::http::Pipeline-Depth "0";' | sudo tee -a /etc/apt/apt.conf.d/99force-ipv4
-          if [ -f /etc/apt/apt-mirrors.txt ]; then
-            printf 'http://azure.archive.ubuntu.com/ubuntu\tpriority:1\nhttps://archive.ubuntu.com/ubuntu\tpriority:2\n' | sudo tee /etc/apt/apt-mirrors.txt
-          fi
-          sudo sed -i 's|mirror+file:/etc/apt/apt-mirrors.txt|http://azure.archive.ubuntu.com/ubuntu|g' /etc/apt/sources.list.d/ubuntu.sources 2>/dev/null || true
-          sudo sed -i 's|http://.*ec2.archive.ubuntu.com/ubuntu|http://azure.archive.ubuntu.com/ubuntu|g' /etc/apt/sources.list.d/* /etc/apt/sources.list /etc/apt/apt-mirrors.txt 2>/dev/null || true
-          sudo find /etc/apt/sources.list.d/ -type f ! -name "*ubuntu*" -delete 2>/dev/null || true
-
-          sudo apt-get -o Acquire::Retries="3" update -qq
-          DEBIAN_FRONTEND=noninteractive sudo apt-get -o Acquire::Retries="3" install -y --no-install-recommends \
-            android-sdk-libsparse-utils bison ccache device-tree-compiler e2fsprogs \
-            flex g++-multilib gcc-multilib git-lfs kmod lib32ncurses-dev \
-            lib32z1-dev libelf-dev libncurses-dev libxml2-utils lz4 ninja-build \
-            pkg-config python-is-python3 python3-mako python3-yaml
-
-          mkdir -p "$HOME/bin"
-          curl -fsSL https://storage.googleapis.com/git-repo-downloads/repo -o "$HOME/bin/repo"
-          chmod +x "$HOME/bin/repo"
-          sudo ln -sf "$HOME/bin/repo" /usr/local/bin/repo
-          git config --global user.name "sysretq0"
-          git config --global user.email "324514544+sysretq0@users.noreply.github.com"
-          git config --global color.ui false
-
-      - name: Restore full Google Clang cache (with libc++)
-        id: clang-cache
-        uses: actions/cache/restore@v6
-        with:
-          path: toolchain/clang-${{ env.CLANG_VERSION }}
-          key: aosp-clang-${{ env.CLANG_VERSION }}-full-${{ runner.os }}
-
-      - name: Setup Google Clang (full, with libc++)
-        timeout-minutes: 10
-        run: |
-          TOOL_SCRIPT="$RUNNER_TEMP/setup-google-clang.sh"
-          curl -fsSL --retry 3 \
-            https://raw.githubusercontent.com/sysretq0/advan-x1-android-mainline/main/scripts/setup-google-clang.sh \
-            -o "$TOOL_SCRIPT"
-          chmod +x "$TOOL_SCRIPT"
-          CLANG_DIR="$("$TOOL_SCRIPT")"
-          echo "$CLANG_DIR/bin" >> "$GITHUB_PATH"
-          echo "CLANG_DIR=$CLANG_DIR" >> "$GITHUB_ENV"
-          "$CLANG_DIR/bin/clang" --version | head -n 2
-          test -f "$CLANG_DIR/android_libc++/platform/aarch64/lib/libc++_static.a" \
-            || { echo "FATAL: cached Clang is missing libc++_static.a"; exit 1; }
-
-      - name: Save full Google Clang cache
-        if: ${{ steps.clang-cache.outputs.cache-hit != 'true' }}
-        uses: actions/cache/save@v6
-        with:
-          path: toolchain/clang-${{ env.CLANG_VERSION }}
-          key: aosp-clang-${{ env.CLANG_VERSION }}-full-${{ runner.os }}
-
-      - name: Restore ccache (falls back to warm recovery/vendor ccache)
-        id: ccache-restore
-        if: ${{ inputs.use_ccache == true }}
-        uses: actions/cache/restore@v6
-        with:
-          path: ~/.cache/ccache
-          key: ccache-los24-vendor-slim-${{ runner.os }}-${{ github.ref_name }}-${{ github.sha }}
-          restore-keys: |
-            ccache-los24-vendor-slim-${{ runner.os }}-${{ github.ref_name }}-
-            ccache-los24-vendor-slim-${{ runner.os }}-
-            ccache-los24-recovery-${{ runner.os }}-main-
-
-      - name: Configure ccache
-        run: |
-          if [ "${{ inputs.use_ccache }}" = "true" ]; then
-            mkdir -p ~/.cache/ccache
-            ccache --set-config=max_size=4.5G
-            ccache --set-config=compression=true
-            ccache --set-config=compression_level=6
-            ccache --set-config=base_dir="$GITHUB_WORKSPACE/los"
-            ccache --set-config=compiler_check="%compiler% --version"
-            ccache --set-config=sloppiness=time_macros,include_file_mtime,file_macro
-            ccache -z
-            echo "USE_CCACHE=1" >> "$GITHUB_ENV"
-            echo "CCACHE_EXEC=/usr/bin/ccache" >> "$GITHUB_ENV"
-            echo "CCACHE_DIR=$HOME/.cache/ccache" >> "$GITHUB_ENV"
-            echo "CCACHE_BASEDIR=$GITHUB_WORKSPACE/los" >> "$GITHUB_ENV"
-            echo "CCACHE_NOHASHDIR=true" >> "$GITHUB_ENV"
-            ccache -s
-          fi
-
-      - name: Sync x1_mainline OSS vendor tree
-        run: |
-          mkdir -p "$GITHUB_WORKSPACE/los/.repo/local_manifests"
-          cd "$GITHUB_WORKSPACE/los"
-
-          timeout 300 repo init --depth=1 --partial-clone --clone-filter=blob:none \
-            -u https://github.com/sysretq0/android_device_advan_x1.git \
-            -m local_manifests/vendor_oss.xml -b main
-
-          timeout 900 repo sync -c --no-tags --no-clone-bundle -j"$(nproc)" --fail-fast || \
-            timeout 900 repo sync -c --no-tags --no-clone-bundle -j2
-          df -h
-
-      - name: Point libc++_static at the cached Google Clang
-        run: |
-          python3 - <<'PY'
-          import os, shutil
-
-          top = os.path.join(os.environ["GITHUB_WORKSPACE"], "los")
-          src = os.path.join(top, "device/advan/x1_mainline/clang_overlay")
-          dst = os.path.join(top, "prebuilts/clang/host/linux-x86")
-          os.makedirs(os.path.join(dst, "soong"), exist_ok=True)
-          for name, target in (
-              ("Android.bp.in", "Android.bp"),
-              ("soong/Android.bp.in", "soong/Android.bp"),
-              ("soong/clangprebuilts.go", "soong/clangprebuilts.go"),
-          ):
-              shutil.copyfile(os.path.join(src, name), os.path.join(dst, target))
-          link = os.path.join(dst, "clang-" + os.environ["CLANG_VERSION"])
-          if os.path.lexists(link):
-              os.unlink(link)
-          os.symlink(os.environ["CLANG_DIR"], link)
-          assert os.path.isfile(os.path.join(
-              link, "android_libc++/platform/aarch64/lib/libc++_static.a"))
-          PY
-          echo "LLVM_PREBUILTS_VERSION=clang-${{ env.CLANG_VERSION }}" >> "$GITHUB_ENV"
-
-      - name: Select fstab source for storage mode
-        run: |
-          BP="$GITHUB_WORKSPACE/los/device/advan/x1_mainline/configs/fstab/Android.bp"
-          if [ "${{ inputs.storage_mode }}" = "pristine" ]; then
-            sed -i 's|src: "fstab.mt6789.twin"|src: "fstab.mt6789"|' "$BP"
-          fi
-          grep -n 'src:' "$BP"
-
-      - name: Apply minimal-tree compatibility patches
-        run: |
-          PATCHES="$GITHUB_WORKSPACE/los/device/advan/x1_mainline/patches"
-
-          cd "$GITHUB_WORKSPACE/los/system/sepolicy"
-          git apply "$PATCHES/sepolicy-non-fuzz.patch"
-
-          patch -p1 -d "$GITHUB_WORKSPACE/los" \
-            < "$PATCHES/no-errorprone.patch"
-
-          # external/turbine is not in the slim manifest; declare the
-          # prebuilt host jar that is already synced in prebuilts/build-tools.
-          patch -p1 -d "$GITHUB_WORKSPACE/los" \
-            < "$PATCHES/prebuilts-build-tools-turbine-prebuilt.patch"
-
-          patch -p1 -d "$GITHUB_WORKSPACE/los/vendor/lineage" \
-            < "$PATCHES/vendor-lineage-no-zstd.patch"
-
-          patch -p1 -d "$GITHUB_WORKSPACE/los/system/core" \
-            < "$PATCHES/system-core-libsysutils-recovery.patch"
-
-          patch -p1 -d "$GITHUB_WORKSPACE/los/system/unwinding" \
-            < "$PATCHES/system-unwinding-demangle.patch"
-
-          patch -p1 -d "$GITHUB_WORKSPACE/los/hardware/interfaces" \
-            < "$PATCHES/health-loop-properties-include.patch"
-
-          patch -p1 -d "$GITHUB_WORKSPACE/los/hardware/interfaces" \
-            < "$PATCHES/hardware-interfaces-audio-aidl-minimal.patch"
-
-          patch -p1 -d "$GITHUB_WORKSPACE/los/hardware/mainline/common" \
-            < "$PATCHES/hardware-mainline-common-disable-bt-audio.patch"
-
-          # hardware/mainline/common is its own soong_namespace; without the
-          # global import it cannot see AndroidGlobalLintChecker or
-          # org.lineageos.platform-res from the slim manifest.
-          patch -p1 -d "$GITHUB_WORKSPACE/los" \
-            < "$PATCHES/hardware-mainline-common-import-global-namespace.patch"
-
-          # The real Kotlin trees from vendor_oss.xml define these modules;
-          # recovery_stubs' empty bootstrap copies collide with them.
-          patch -p1 -d "$GITHUB_WORKSPACE/los" \
-            < "$PATCHES/recovery-stubs-drop-duplicate-modules.patch"
-
-          patch -p1 -d "$GITHUB_WORKSPACE/los/external/tinyalsa_new" \
-            < "$PATCHES/tinyalsa-new-no-ubsan-diag.patch"
-
-          patch -p1 -d "$GITHUB_WORKSPACE/los/build/make" \
-            < "$PATCHES/build-make-no-audiopreprocessing.patch"
-
-      - name: Stage prebuilt Stage kernel from ci-bringup
-        env:
-          KERNEL_RELEASE_URL: ${{ inputs.kernel_tarball_url }}
-        run: |
-          cd "$GITHUB_WORKSPACE/los"
-          if [ -z "${KERNEL_RELEASE_URL:-}" ]; then
-            unset KERNEL_RELEASE_URL
-          fi
-          ./device/advan/x1_mainline/scripts/fetch-kernel.sh
-
-      - name: Build OSS vendorimage + vendor_dlkmimage (with in-tree Mesa Panfrost)
+      - name: Build OSS vendorimage + vendor_dlkmimage (fast C++ HALs + Mesa Panfrost)
         id: compile-vendor
         timeout-minutes: 75
+        env:
+          STORAGE_MODE: ${{ inputs.storage_mode }}
+          TARGET_GRAPHICS: mesa
+          TARGET_GRAPHICS_EGL: mesa
+          TARGET_GRAPHICS_VULKAN: none
+          TARGET_MESA_ENABLE_SOFTWARE_RENDERER: 'false'
+          BOARD_MESA3D_GALLIUM_DRIVERS: 'panfrost softpipe'
+          TARGET_GRAPHICS_ALLOCATOR_HAL: minigbm-upstream
+          TARGET_MINIGBM_UPSTREAM_INSIDE_APEX: 'false'
+          TARGET_GRAPHICS_COMPOSER_HAL: drm_hwcomposer
+          TARGET_HEALTH_HAL: default-aidl
+          TARGET_LIGHT_HAL: lineage
+          TARGET_LIGHT_HAL_SCAN_FOR_BACKLIGHT_DEVICES: 'true'
+          TARGET_POWER_HAL: default-aidl
+          TARGET_MEMTRACK_HAL: default-aidl
+          TARGET_VIBRATOR_HAL: mainline
+          TARGET_USB_HAL: lineage-basic
+          TARGET_USB_GADGET_HAL: mainline
+          TARGET_USB_INIT_SCRIPT: mainline
+          TARGET_SENSORS_HAL: mainline
+          TARGET_SENSORS_HAL_MAINLINE_VIRTUAL_BACKEND: 'false'
+          TARGET_AUDIO_HAL: default-aidl
+          TARGET_AUDIO_EFFECT_HAL: none
+          TARGET_AUDIO_POLICY: none
+          TARGET_BLUETOOTH_HAL: none
+          TARGET_CAMERA_PROVIDER_HAL: none
+          TARGET_HOSTAPD_AND_WPA_SUPPLICANT_FORM: none
+          TARGET_ENABLE_FBKEYBOARD: 'false'
+          TARGET_KEYMINT_HAL_DEFAULT_INSIDE_APEX: 'false'
         run: |
-          cd "$GITHUB_WORKSPACE/los"
-          TWIN=true
-          if [ "${{ inputs.storage_mode }}" = "pristine" ]; then
-            TWIN=false
-          fi
-          set +u
-          source build/envsetup.sh
-          source vendor/lineage/vars/aosp_target_release
-
-          export TARGET_ADVAN_X1_TWIN_STORAGE="$TWIN"
-          # Native in-tree Mesa Panfrost (Meson via external/mesa + prebuilts/mesa-build-dep)
-          export TARGET_GRAPHICS=mesa
-          export TARGET_GRAPHICS_EGL=mesa
-          export TARGET_GRAPHICS_VULKAN=none
-          export TARGET_MESA_ENABLE_SOFTWARE_RENDERER=false
-          export BOARD_MESA3D_GALLIUM_DRIVERS="panfrost softpipe"
-          export TARGET_GRAPHICS_ALLOCATOR_HAL=minigbm-upstream
-          export TARGET_MINIGBM_UPSTREAM_INSIDE_APEX=false
-          export TARGET_GRAPHICS_COMPOSER_HAL=drm_hwcomposer
-          export TARGET_HEALTH_HAL=default-aidl
-          export TARGET_LIGHT_HAL=lineage
-          export TARGET_USB_HAL=none
-          export TARGET_AUDIO_HAL=mainline
-          export TARGET_AUDIO_EFFECT_HAL=legacy
-          export TARGET_AUDIO_POLICY=none
-          export TARGET_AUDIO_MAINLINE_UCM_PROFILES=base
-          export TARGET_BLUETOOTH_HAL=none
-          export TARGET_CAMERA_PROVIDER_HAL=none
-          export TARGET_SENSORS_HAL=none
-          export TARGET_HOSTAPD_AND_WPA_SUPPLICANT_FORM=none
-          export TARGET_ENABLE_FBKEYBOARD=false
-          export TARGET_KEYMINT_HAL_DEFAULT_INSIDE_APEX=false
-
-          # Periodic memory/process heartbeat so any stall immediately names the culprit.
-          (
-            while sleep 60; do
-              MEM=$(free -m | awk '/Mem:/ {printf "ram=%d/%dM(avail=%dM)", $3, $2, $7} /Swap:/ {printf " swap=%d/%dM", $3, $2}')
-              TOP=$(ps -eo comm=,rss= --sort=-rss | head -n 4 | awk '{printf "%s(%dM) ", $1, $2/1024}')
-              echo "[heartbeat $(date -u +%H:%M:%S)] $MEM | top-rss: $TOP"
-            done
-          ) &
-          HB_PID=$!
-          trap 'kill "$HB_PID" 2>/dev/null || true' EXIT
-
-          lunch "lineage_x1_mainline-${aosp_target_release}-userdebug"
-          m -j"$(nproc)" -k ALLOW_MISSING_DEPENDENCIES=true \
-            BOARD_MESA3D_GALLIUM_DRIVERS="panfrost softpipe" \
-            ${{ inputs.targets }}
-          if [ "${{ inputs.use_ccache }}" = "true" ]; then
-            ccache -s
-          fi
-          swapon --show || true
-          free -h
-          df -h
+          "$GITHUB_WORKSPACE/scripts/ci/build-soong.sh" ${{ inputs.targets }}
 
       - name: Save ccache
-        if: ${{ (steps.compile-vendor.outcome == 'success' || steps.compile-vendor.outcome == 'failure') && inputs.use_ccache == true && steps.ccache-restore.outputs.cache-hit != 'true' }}
+        if: ${{ (steps.compile-vendor.outcome == 'success' || steps.compile-vendor.outcome == 'failure') && inputs.use_ccache == true && steps.setup-env.outputs.ccache-hit != 'true' }}
         uses: actions/cache/save@v6
         with:
           path: ~/.cache/ccache
@@ -353,7 +127,6 @@ jobs:
             cp -f "$OUT/vendor_dlkm.img" "$PKG/vendor_dlkm.img"
           fi
 
-          # Inspect vendor.img read-only via debugfs (unsparse if Android sparse)
           RAW_IMG="$RUNNER_TEMP/vendor.raw.img"
           if file "$PKG/vendor.img" | grep -qi "Android sparse"; then
             simg2img "$PKG/vendor.img" "$RAW_IMG"
@@ -371,16 +144,21 @@ jobs:
           echo "=== build.prop graphics/hardware props ==="
           debugfs -R "cat build.prop" "$RAW_IMG" 2>/dev/null | grep -E 'egl|hardware|renderer|vndk' || true
 
-          # Guard: assert Mesa Panfrost + minigbm + drm_hwcomposer + mainline audio + UCM2 + light landed in vendor.img
+          # Assert critical pure-C++ HALs + Mesa Panfrost landed in vendor.img
           for p in \
             lib64/egl/libEGL_mesa.so \
             lib64/egl/libGLESv2_mesa.so \
             lib64/libgallium_dri.so \
             lib64/hw/mapper.minigbm_upstream.so \
             apex/com.android.hardware.graphics.composer.drm_hwcomposer_upstream.apex \
-            apex/com.android.hardware.audio.mainline.apex \
-            etc/alsa/ucm2/MediaTek/mt6789-mt6366/HiFi.conf \
-            bin/hw/android.hardware.light-service.lineage; do
+            apex/com.android.hardware.audio.apex \
+            apex/com.android.hardware.power.apex \
+            apex/com.android.hardware.memtrack.apex \
+            apex/com.android.hardware.vibrator.mainline.apex \
+            apex/com.android.hardware.usb.gadget.mainline.apex \
+            apex/com.android.hardware.sensors.mainline.apex \
+            bin/hw/android.hardware.light-service.lineage \
+            bin/hw/android.hardware.usb-service.basic; do
             debugfs -R "stat $p" "$RAW_IMG" 2>&1 | grep -q "Inode:" \
               || { echo "FATAL: missing $p in vendor.img"; exit 1; }
           done
@@ -411,7 +189,7 @@ jobs:
         run: |
           TAR="$GITHUB_WORKSPACE/advan-x1-vendor-oss-${{ inputs.storage_mode }}.tar.xz"
           SUM="$GITHUB_WORKSPACE/pkg-vendor/SHA256SUMS.txt"
-          NOTES="Single-step native OSS vendor.img + vendor_dlkm.img with in-tree Mesa Panfrost (mode=${{ inputs.storage_mode }}, run ${GITHUB_RUN_ID}, commit ${GITHUB_SHA::7})."
+          NOTES="Single-step native OSS vendor.img + vendor_dlkm.img with fast C++ HALs & Mesa Panfrost (mode=${{ inputs.storage_mode }}, run ${GITHUB_RUN_ID}, commit ${GITHUB_SHA::7})."
           if gh release view ci-vendor-oss -R "$REPO" >/dev/null 2>&1; then
             gh release upload ci-vendor-oss -R "$REPO" "$TAR" "$SUM" --clobber
             gh release edit ci-vendor-oss -R "$REPO" --notes "$NOTES"

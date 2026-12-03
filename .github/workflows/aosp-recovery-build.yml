@@ -36,302 +36,33 @@ jobs:
     permissions:
       contents: write
       actions: write
-    env:
-      # Keep the recovery CI on the exact same pinned Clang as the main
-      # advan-x1-android-mainline kernel CI. The cache key is shared, so a
-      # warm kernel CI run also warms this one. Rust/bindgen are intentionally
-      # NOT set up here: recovery consumes a prebuilt kernel and builds only
-      # userspace with LineageOS's own prebuilt toolchain.
-      CLANG_VERSION: r614150
-      TOOLCHAIN_ROOT: ${{ github.workspace }}/toolchain
 
     steps:
-      - name: Checkout device tree (for scripts)
+      - name: Checkout device tree
         uses: actions/checkout@v6
 
-      - name: Free disk space first (fastfree scorch, 40 GiB target)
-        # Curated 47-tree index of disposable runner software. One parallel
-        # rm -rf per tree, all at once (batching was ~3x slower). No du -sk in
-        # CI: the list is pre-ordered biggest-first. Protects /opt/runner-cache
-        # (pinned Clang), ccache in ~/.cache/ccache, JDK 21 and Node toolcache.
-        timeout-minutes: 10
-        run: |
-          sudo python3 "$GITHUB_WORKSPACE/scripts/fastfree.py" scorch --target-gb 40
-
-      - name: Configure swap space (24 GiB disk fallback, pri=10)
-        uses: pierotofy/set-swap-space@master
+      - name: Setup common AOSP slim build environment
+        id: setup-env
+        uses: ./.github/actions/aosp-slim-env
         with:
-          swap-size-gb: 24
-
-      - name: Enable zram (12 GiB zstd, pri=100) ahead of disk swap
-        run: |
-          if swapon --show=NAME --noheadings | grep -qx '/swapfile'; then
-            sudo swapoff /swapfile
-            sudo swapon -p 10 /swapfile
-          fi
-          if sudo modprobe zram num_devices=1 2>/dev/null; then
-            echo zstd | sudo tee /sys/block/zram0/comp_algorithm >/dev/null || true
-            echo 12G | sudo tee /sys/block/zram0/disksize >/dev/null
-            sudo mkswap /dev/zram0
-            sudo swapon -p 100 /dev/zram0
-            sudo sysctl -w vm.page-cluster=0 >/dev/null || true
-          else
-            echo "zram kernel module unavailable; using disk swap only"
-          fi
-          swapon --show
-          free -h
-
-      - name: Install Android build dependencies & repo tool
-        timeout-minutes: 10
-        run: |
-          # Same APT hardening as the main kernel CI: force IPv4, disable
-          # pipelining, and steer ubuntu.sources away from throttled mirrors.
-          echo 'Acquire::ForceIPv4 "true";' | sudo tee /etc/apt/apt.conf.d/99force-ipv4
-          echo 'Acquire::http::Pipeline-Depth "0";' | sudo tee -a /etc/apt/apt.conf.d/99force-ipv4
-          if [ -f /etc/apt/apt-mirrors.txt ]; then
-            printf 'http://azure.archive.ubuntu.com/ubuntu\tpriority:1\nhttps://archive.ubuntu.com/ubuntu\tpriority:2\n' | sudo tee /etc/apt/apt-mirrors.txt
-          fi
-          sudo sed -i 's|mirror+file:/etc/apt/apt-mirrors.txt|http://azure.archive.ubuntu.com/ubuntu|g' /etc/apt/sources.list.d/ubuntu.sources 2>/dev/null || true
-          sudo sed -i 's|http://.*ec2.archive.ubuntu.com/ubuntu|http://azure.archive.ubuntu.com/ubuntu|g' /etc/apt/sources.list.d/* /etc/apt/sources.list /etc/apt/apt-mirrors.txt 2>/dev/null || true
-          sudo find /etc/apt/sources.list.d/ -type f ! -name "*ubuntu*" -delete 2>/dev/null || true
-
-          sudo apt-get -o Acquire::Retries="3" update -qq
-          # Install ONLY what ubuntu-latest is missing for an AOSP recovery
-          # build. bc/bison/flex/curl/git/python3/zip/unzip/xz-utils/libssl-dev,
-          # cpio and the Clang/LLVM toolchain are already present on the runner
-          # (same rule as the main kernel CI). liblz4-tool is gone from modern
-          # Ubuntu -> lz4; kernel-CI essentials (dtc/libelf/kmod) are kept.
-          DEBIAN_FRONTEND=noninteractive sudo apt-get -o Acquire::Retries="3" install -y --no-install-recommends \
-            ccache device-tree-compiler g++-multilib gcc-multilib git-lfs \
-            kmod lib32ncurses-dev lib32z1-dev libelf-dev libncurses-dev \
-            libxml2-utils lz4 python-is-python3
-
-          mkdir -p "$HOME/bin"
-          curl -fsSL https://storage.googleapis.com/git-repo-downloads/repo -o "$HOME/bin/repo"
-          chmod +x "$HOME/bin/repo"
-          sudo ln -sf "$HOME/bin/repo" /usr/local/bin/repo
-          git config --global user.name "sysretq0"
-          git config --global user.email "324514544+sysretq0@users.noreply.github.com"
-          git config --global color.ui false
-
-      - name: Restore full Google Clang cache (with libc++)
-        id: clang-cache
-        # Recovery needs the C++ stdlib that kernel CI prunes away, so keep a
-        # separate cache of the full pinned Clang. It is still the user's own
-        # toolchain, downloaded once by setup-google-clang.sh and reused here.
-        uses: actions/cache/restore@v6
-        with:
-          path: toolchain/clang-${{ env.CLANG_VERSION }}
-          key: aosp-clang-${{ env.CLANG_VERSION }}-full-${{ runner.os }}
-
-      - name: Setup Google Clang (full, with libc++)
-        timeout-minutes: 10
-        run: |
-          # Use the canonical toolchain script from the kernel CI repo rather
-          # than a divergent copy, so both jobs resolve the same Clang.
-          TOOL_SCRIPT="$RUNNER_TEMP/setup-google-clang.sh"
-          curl -fsSL --retry 3 \
-            https://raw.githubusercontent.com/sysretq0/advan-x1-android-mainline/main/scripts/setup-google-clang.sh \
-            -o "$TOOL_SCRIPT"
-          chmod +x "$TOOL_SCRIPT"
-          CLANG_DIR="$("$TOOL_SCRIPT")"
-          echo "$CLANG_DIR/bin" >> "$GITHUB_PATH"
-          echo "CLANG_DIR=$CLANG_DIR" >> "$GITHUB_ENV"
-          "$CLANG_DIR/bin/clang" --version | head -n 2
-          test -f "$CLANG_DIR/android_libc++/platform/aarch64/lib/libc++_static.a" \
-            || { echo "FATAL: cached Clang is missing libc++_static.a"; exit 1; }
-
-      - name: Save full Google Clang cache
-        if: ${{ steps.clang-cache.outputs.cache-hit != 'true' }}
-        uses: actions/cache/save@v6
-        with:
-          path: toolchain/clang-${{ env.CLANG_VERSION }}
-          key: aosp-clang-${{ env.CLANG_VERSION }}-full-${{ runner.os }}
-
-      - name: Restore ccache
-        id: ccache-restore
-        if: ${{ inputs.use_ccache == true }}
-        uses: actions/cache/restore@v6
-        with:
-          path: ~/.cache/ccache
-          key: ccache-los24-recovery-${{ runner.os }}-${{ github.ref_name }}-${{ github.sha }}
-          restore-keys: |
-            ccache-los24-recovery-${{ runner.os }}-${{ github.ref_name }}-
-            ccache-los24-recovery-${{ runner.os }}-main-
-
-      - name: Configure ccache
-        run: |
-          if [ "${{ inputs.use_ccache }}" = "true" ]; then
-            mkdir -p ~/.cache/ccache
-            ccache --set-config=max_size=4.5G
-            ccache --set-config=compression=true
-            ccache --set-config=compression_level=6
-            ccache --set-config=base_dir="$GITHUB_WORKSPACE/los"
-            ccache --set-config=compiler_check="%compiler% --version"
-            ccache --set-config=sloppiness=time_macros,include_file_mtime,file_macro
-            ccache -z
-            echo "USE_CCACHE=1" >> "$GITHUB_ENV"
-            echo "CCACHE_EXEC=/usr/bin/ccache" >> "$GITHUB_ENV"
-            echo "CCACHE_DIR=$HOME/.cache/ccache" >> "$GITHUB_ENV"
-            echo "CCACHE_BASEDIR=$GITHUB_WORKSPACE/los" >> "$GITHUB_ENV"
-            echo "CCACHE_NOHASHDIR=true" >> "$GITHUB_ENV"
-            ccache -s
-          fi
-
-      - name: Sync minimal x1_mainline recovery tree
-        run: |
-          mkdir -p "$GITHUB_WORKSPACE/los/.repo/local_manifests"
-          cd "$GITHUB_WORKSPACE/los"
-
-          # Our own minimal manifest (project list adapted from TWRP's minimal
-          # manifest, but pinned to LineageOS 24 / AOSP 17 + mainline/common).
-          timeout 300 repo init --depth=1 --partial-clone --clone-filter=blob:none \
-            -u https://github.com/sysretq0/android_device_advan_x1.git \
-            -m local_manifests/recovery_minimal.xml -b main
-
-          timeout 900 repo sync -c --no-tags --no-clone-bundle -j"$(nproc)"
-
-          df -h
-
-      - name: Point libc++_static at the cached Google Clang
-        # AOSP's llvm_prebuilt_library_static resolves the .a from
-        # prebuilts/clang/host/linux-x86/<LLVM_PREBUILTS_VERSION>. Supply a
-        # minimal Soong overlay there and symlink it to our own pinned,
-        # ccached Clang instead of syncing a second Clang prebuilt repo.
-        run: |
-          python3 - <<'PY'
-          import os, shutil
-
-          top = os.path.join(os.environ["GITHUB_WORKSPACE"], "los")
-          src = os.path.join(top, "device/advan/x1_mainline/clang_overlay")
-          dst = os.path.join(top, "prebuilts/clang/host/linux-x86")
-          os.makedirs(os.path.join(dst, "soong"), exist_ok=True)
-          # Source files end in .bp.in so Soong never parses the originals in
-          # the device tree; only the copied .bp files are seen.
-          for name, target in (
-              ("Android.bp.in", "Android.bp"),
-              ("soong/Android.bp.in", "soong/Android.bp"),
-              ("soong/clangprebuilts.go", "soong/clangprebuilts.go"),
-          ):
-              shutil.copyfile(os.path.join(src, name), os.path.join(dst, target))
-          link = os.path.join(dst, "clang-" + os.environ["CLANG_VERSION"])
-          if os.path.lexists(link):
-              os.unlink(link)
-          os.symlink(os.environ["CLANG_DIR"], link)
-          assert os.path.isfile(os.path.join(
-              link, "android_libc++/platform/aarch64/lib/libc++_static.a"))
-          print("libc++ overlay ready:", link)
-          PY
-          echo "LLVM_PREBUILTS_VERSION=clang-${{ env.CLANG_VERSION }}" >> "$GITHUB_ENV"
-
-      - name: Select fstab source for storage mode
-        # One prebuilt_etc owns both vendor and ramdisk install paths; only its
-        # source changes between twin and pristine storage.
-        run: |
-          BP="$GITHUB_WORKSPACE/los/device/advan/x1_mainline/configs/fstab/Android.bp"
-          if [ "${{ inputs.storage_mode }}" = "pristine" ]; then
-            sed -i 's|src: "fstab.mt6789.twin"|src: "fstab.mt6789"|' "$BP"
-          fi
-          grep -n 'src:' "$BP"
-
-      - name: Mark sepolicy service fuzzers non-fuzz
-        # The recovery build is non-fuzz: only bootimage/vendorbootimage are
-        # built. Point the sepolicy service-fuzzer bindings at
-        # EXCEPTION_NO_FUZZER so Soong does not require fuzz-only modules that
-        # are absent from this minimal tree.
-        run: |
-          cd "$GITHUB_WORKSPACE/los/system/sepolicy"
-          PATCH="$GITHUB_WORKSPACE/los/device/advan/x1_mainline/patches/sepolicy-non-fuzz.patch"
-          git apply --check "$PATCH"
-          git apply "$PATCH"
-          echo "sepolicy fuzzer bindings disabled; remaining fuzzers:"
-          grep -c '\[\]string{' build/soong/service_fuzzer_bindings.go || true
-
-      - name: Disable Error Prone in minimal tree
-        # Only two modules explicitly enable it; external/error_prone is not in
-        # this 75-project manifest, so Soong aborts on them during analysis.
-        run: |
-          # git apply from los/ discovers the outer checkout repo and silently
-          # skips paths outside the cwd. GNU patch -d targets the sync root.
-          patch -p1 -d "$GITHUB_WORKSPACE/los" \
-            < "$GITHUB_WORKSPACE/los/device/advan/x1_mainline/patches/no-errorprone.patch"
-          echo "verify ahat errorprone:"; grep -n -A2 'errorprone:' "$GITHUB_WORKSPACE/los/art/tools/ahat/Android.bp"
-          echo "verify error_prone.go:"; grep -n 'ErrorProneFlags' "$GITHUB_WORKSPACE/los/build/soong/java/config/error_prone.go"
-
-      - name: Drop zstd from vendor/lineage product packages
-        # external/zstd is now synced and defines zstd as cc_binary_host. Make
-        # rejects host modules in PRODUCT_PACKAGES; it was an inert placeholder
-        # before the native library closure repos were added.
-        run: |
-          patch -p1 -d "$GITHUB_WORKSPACE/los/vendor/lineage" \
-            < "$GITHUB_WORKSPACE/los/device/advan/x1_mainline/patches/vendor-lineage-no-zstd.patch"
-
-      - name: Enable libsysutils recovery variant
-        # AOSP system/core omits recovery_available on libsysutils; the
-        # LineageOS recovery volume_manager links its recovery variant.
-        run: |
-          patch -p1 -d "$GITHUB_WORKSPACE/los/system/core" \
-            < "$GITHUB_WORKSPACE/los/device/advan/x1_mainline/patches/system-core-libsysutils-recovery.patch"
-          echo "verify:"; grep -n 'recovery_available' "$GITHUB_WORKSPACE/los/system/core/libsysutils/Android.bp"
-
-      - name: Replace libunwindstack Rust demangler with C stub
-        # librustc_demangle_static is no_std and needs a panic handler, which
-        # collides with std in init_first_stage's generated Rust staticlib.
-        # A plain C stub of rustc_demangle() avoids Rust entirely here.
-        run: |
-          patch -p1 -d "$GITHUB_WORKSPACE/los/system/unwinding" \
-            < "$GITHUB_WORKSPACE/los/device/advan/x1_mainline/patches/system-unwinding-demangle.patch"
-          echo "verify:"; grep -n 'libunwindstack_demangle_stub' "$GITHUB_WORKSPACE/los/system/unwinding/libunwindstack/Android.bp"
-
-      - name: Stage prebuilt Stage kernel from ci-bringup
-        env:
-          KERNEL_RELEASE_URL: ${{ inputs.kernel_tarball_url }}
-        run: |
-          cd "$GITHUB_WORKSPACE/los"
-          if [ -z "${KERNEL_RELEASE_URL:-}" ]; then
-            unset KERNEL_RELEASE_URL
-          fi
-          ./device/advan/x1_mainline/scripts/fetch-kernel.sh
+          fastfree_target_gb: '40'
+          with_vendor_hals: 'false'
+          storage_mode: ${{ inputs.storage_mode }}
+          kernel_tarball_url: ${{ inputs.kernel_tarball_url }}
+          use_ccache: ${{ inputs.use_ccache }}
+          ccache_key_id: recovery
 
       - name: Build LineageOS 24 / AOSP Recovery (bootimage + vendorbootimage)
         id: compile-recovery
         timeout-minutes: 75
+        env:
+          STORAGE_MODE: ${{ inputs.storage_mode }}
+          TARGET_GRAPHICS: mesa
         run: |
-          cd "$GITHUB_WORKSPACE/los"
-          TWIN=true
-          if [ "${{ inputs.storage_mode }}" = "pristine" ]; then
-            TWIN=false
-          fi
-          set +u
-          source build/envsetup.sh
-          source vendor/lineage/vars/aosp_target_release
-          export TARGET_ADVAN_X1_TWIN_STORAGE="$TWIN"
-          # Keep the swiftshader BoardConfig include out of the minimal tree.
-          export TARGET_GRAPHICS=mesa
-
-          (
-            while sleep 60; do
-              MEM=$(free -m | awk '/Mem:/ {printf "ram=%d/%dM(avail=%dM)", $3, $2, $7} /Swap:/ {printf " swap=%d/%dM", $3, $2}')
-              TOP=$(ps -eo comm=,rss= --sort=-rss | head -n 4 | awk '{printf "%s(%dM) ", $1, $2/1024}')
-              echo "[heartbeat $(date -u +%H:%M:%S)] $MEM | top-rss: $TOP"
-            done
-          ) &
-          HB_PID=$!
-          trap 'kill "$HB_PID" 2>/dev/null || true' EXIT
-
-          lunch "lineage_x1_mainline-${aosp_target_release}-userdebug"
-          # Partial tree: let Soong placeholder unresolved modules from unrelated
-          # host/test trees; -j$(nproc) avoids overshooting RAM on 4-vCPU runners.
-          m -j"$(nproc)" -k ALLOW_MISSING_DEPENDENCIES=true ${{ inputs.targets }}
-          if [ "${{ inputs.use_ccache }}" = "true" ]; then
-            ccache -s
-          fi
-          swapon --show || true
-          free -h
-          df -h
+          "$GITHUB_WORKSPACE/scripts/ci/build-soong.sh" ${{ inputs.targets }}
 
       - name: Save ccache
-        if: ${{ (steps.compile-recovery.outcome == 'success' || steps.compile-recovery.outcome == 'failure') && inputs.use_ccache == true && steps.ccache-restore.outputs.cache-hit != 'true' }}
+        if: ${{ (steps.compile-recovery.outcome == 'success' || steps.compile-recovery.outcome == 'failure') && inputs.use_ccache == true && steps.setup-env.outputs.ccache-hit != 'true' }}
         uses: actions/cache/save@v6
         with:
           path: ~/.cache/ccache
@@ -347,8 +78,6 @@ jobs:
             [ -f "$OUT/$img" ] && cp -f "$OUT/$img" "$PKG/"
           done
           [ -f "$PKG/boot.img" ] && [ -f "$PKG/vendor_boot.img" ]
-          # Hard guard: verify vendor_boot.img actually contains the merged recovery + vendor ramdisk
-          # (mkbootfs silently produces a 4-byte LZ4 frame if vendor_ramdisk dir is missing).
           python3 - "$PKG/vendor_boot.img" <<'PY'
           import struct, subprocess, sys
           data = open(sys.argv[1], "rb").read()

@@ -129,6 +129,32 @@ def check_manifest_and_deps() -> None:
         if req not in paths:
             err(f"local_manifests/x1_mainline.xml missing project path: {req}")
 
+    # Verify layered slim CI manifests parse cleanly and do not overlap or duplicate
+    common_xml = ROOT / "local_manifests" / "common_base.xml"
+    vendor_xml = ROOT / "local_manifests" / "vendor_hals.xml"
+    if not common_xml.is_file() or not vendor_xml.is_file():
+        err("Missing layered slim CI manifests: local_manifests/{common_base,vendor_hals}.xml")
+    else:
+        c_paths = [p.attrib["path"] for p in ET.parse(common_xml).getroot().findall("project")]
+        v_paths = [p.attrib["path"] for p in ET.parse(vendor_xml).getroot().findall("project")]
+        if len(c_paths) != len(set(c_paths)) or len(v_paths) != len(set(v_paths)):
+            err("Duplicate <project path=...> within common_base.xml or vendor_hals.xml")
+        overlap = set(c_paths) & set(v_paths)
+        if overlap:
+            err(f"Overlapping projects between common_base.xml and vendor_hals.xml: {sorted(overlap)}")
+
+    # Verify unified stubs/ directory replaces old doubled recovery_stubs/ + vendor_stubs/
+    if (ROOT / "recovery_stubs").exists() or (ROOT / "vendor_stubs").exists():
+        err("Legacy doubled stub directories (recovery_stubs/ or vendor_stubs/) must not exist; use stubs/")
+    stubs_bp = ROOT / "stubs" / "Android.bp"
+    if not stubs_bp.is_file():
+        err("Missing unified stubs/Android.bp")
+    else:
+        mods = re.findall(r'^\s*name:\s*"([^"]+)"', stubs_bp.read_text(), re.M)
+        dups = sorted({m for m in mods if mods.count(m) > 1})
+        if dups:
+            err(f"Duplicate module names in stubs/Android.bp: {dups}")
+
 
 def check_sepolicy_tabs() -> None:
     fc = ROOT / "sepolicy" / "vendor" / "file_contexts"

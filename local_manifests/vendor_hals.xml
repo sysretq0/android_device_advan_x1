@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Additive C/C++ HAL, Mesa Panfrost, and DLKM dependencies layered on top of
+  local_manifests/common_base.xml for vendorimage / vendor_dlkmimage / modular HAL CI.
+  Zero Kotlin / Java / Bazel bloat repos — keeps Soong bootstrap clean without stub drops.
+-->
+<manifest>
+  <project path="external/libxml2" name="platform/external/libxml2" remote="aosp" />
+  <project path="external/libdrm-upstream" name="android_external_libdrm-upstream" remote="Mainline" />
+  <project path="external/libdisplay-info-upstream" name="LineageOS/android_external_libdisplay-info-upstream" remote="lineage" />
+  <project path="external/drm_hwcomposer-upstream" name="android_external_drm_hwcomposer-upstream" remote="Mainline" />
+  <project path="external/mesa" name="android_external_mesa" remote="Mainline" />
+  <project path="prebuilts/mesa-build-dep" name="android_prebuilts_mesa-build-dep" remote="Mainline" />
+  <project path="external/minigbm-upstream" name="android_external_minigbm-upstream" remote="Mainline" />
+  <project path="external/kmod" name="platform/external/kmod" remote="aosp" />
+  <project path="external/expat" name="platform/external/expat" remote="aosp" />
+  <project path="external/jsmn" name="platform/external/jsmn" remote="aosp" />
+  <project path="external/eigen" name="platform/external/eigen" remote="aosp" />
+  <project path="external/libdivsufsort" name="platform/external/libdivsufsort" remote="aosp" />
+  <project path="external/scrypt" name="platform/external/scrypt" remote="aosp" />
+  <project path="external/speex" name="platform/external/speex" remote="aosp" />
+  <project path="external/tinyalsa_new" name="platform/external/tinyalsa_new" remote="aosp" />
+  <project path="external/vixl" name="platform/external/vixl" remote="aosp" />
+  <project path="external/dlmalloc" name="platform/external/dlmalloc" remote="aosp" />
+  <project path="external/cpu_features" name="platform/external/cpu_features" remote="aosp" />
+  <project path="external/python/six" name="platform/external/python/six" remote="aosp" />
+  <project path="dalvik" name="platform/dalvik" remote="aosp" />
+  <project path="tools/apksig" name="platform/tools/apksig" remote="aosp" />
+  <project path="system/incremental_delivery" name="platform/system/incremental_delivery" remote="aosp" />
+  <project path="system/server_configurable_flags" name="platform/system/server_configurable_flags" remote="aosp" />
+  <project path="system/libcppbor" name="platform/system/libcppbor" remote="aosp" />
+  <project path="system/memory/libdmabufheap" name="platform/system/memory/libdmabufheap" remote="aosp" />
+  <project path="system/media" name="platform/system/media" remote="aosp" />
+  <project path="system/gatekeeper" name="platform/system/gatekeeper" remote="aosp" />
+  <project path="system/keymint" name="platform/system/keymint" remote="aosp" />
+  <project path="system/security" name="LineageOS/android_system_security" remote="lineage" />
+  <project path="hardware/lineage/interfaces" name="LineageOS/android_hardware_lineage_interfaces" remote="lineage" />
+  <project path="hardware/google/interfaces" name="LineageOS/android_hardware_google_interfaces" remote="lineage" />
+  <project path="hardware/google/pixel" name="LineageOS/android_hardware_google_pixel" remote="lineage" />
+</manifest>

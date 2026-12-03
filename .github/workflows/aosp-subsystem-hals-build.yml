@@ -1,12 +1,16 @@
-name: Build AOSP OSS Vendor Subsystems (Modular Parallel)
+name: Build AOSP OSS Vendor Subsystems (Fast C++ Modular Parallel)
 
 on:
   workflow_dispatch:
     inputs:
       subsystems:
-        description: "Comma-separated subsystems to build (or 'all'): graphics-allocator,graphics-composer,security,health-boot,audio,light"
+        description: "Comma-separated subsystems (or 'all'): graphics-allocator,graphics-composer,security,health-boot,light,power-vibrator,usb,sensors,audio"
         required: false
         default: "all"
+      kernel_tarball_url:
+        description: "Optional URL to advan-x1-aosp-kernel.tar.xz (default: rolling ci-bringup release)"
+        required: false
+        default: ""
       storage_mode:
         description: "Fstab storage mode: twin (isolated twinmeta/twindata) or pristine (stock userdata)"
         required: false
@@ -31,9 +35,6 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # ---------------------------------------------------------------------------
-  # Stage 0: Resolve which subsystems to compile in parallel
-  # ---------------------------------------------------------------------------
   plan:
     runs-on: ubuntu-latest
     outputs:
@@ -45,6 +46,7 @@ jobs:
           python3 - <<'PY'
           import json, os
 
+          # Fast-to-test, pure-C++ critical subsystems aligned with active Advan X1 kernel drivers
           catalog = [
               {
                   "id": "graphics-allocator",
@@ -67,14 +69,29 @@ jobs:
                   "hal_env": "TARGET_HEALTH_HAL=default-aidl",
               },
               {
-                  "id": "audio",
-                  "targets": "com.android.hardware.audio.mainline android.hardware.audio.effect.service-aidl.legacy alsa-ucm-conf-base alsa-ucm-conf-files-advan-x1-mt6789-mt6366 alsa-ucm-conf-link-advan-x1-mt6789-mt6366 libbundlewrapper libreverbwrapper libvisualizer libdownmix libldnhncr libdynproc libhapticgenerator aosp_audio_effects.xml",
-                  "hal_env": "TARGET_AUDIO_HAL=mainline TARGET_AUDIO_EFFECT_HAL=legacy TARGET_AUDIO_POLICY=none TARGET_AUDIO_MAINLINE_UCM_PROFILES=base",
-              },
-              {
                   "id": "light",
                   "targets": "android.hardware.light-service.lineage",
-                  "hal_env": "TARGET_LIGHT_HAL=lineage",
+                  "hal_env": "TARGET_LIGHT_HAL=lineage TARGET_LIGHT_HAL_SCAN_FOR_BACKLIGHT_DEVICES=true",
+              },
+              {
+                  "id": "power-vibrator",
+                  "targets": "com.android.hardware.power com.android.hardware.memtrack com.android.hardware.vibrator.mainline",
+                  "hal_env": "TARGET_POWER_HAL=default-aidl TARGET_MEMTRACK_HAL=default-aidl TARGET_VIBRATOR_HAL=mainline",
+              },
+              {
+                  "id": "usb",
+                  "targets": "android.hardware.usb-service.basic com.android.hardware.usb.gadget.mainline init.mainline.usb.rc",
+                  "hal_env": "TARGET_USB_HAL=lineage-basic TARGET_USB_GADGET_HAL=mainline TARGET_USB_INIT_SCRIPT=mainline",
+              },
+              {
+                  "id": "sensors",
+                  "targets": "com.android.hardware.sensors.mainline",
+                  "hal_env": "TARGET_SENSORS_HAL=mainline TARGET_SENSORS_HAL_MAINLINE_VIRTUAL_BACKEND=false",
+              },
+              {
+                  "id": "audio",
+                  "targets": "com.android.hardware.audio tinyplay tinycap tinymix",
+                  "hal_env": "TARGET_AUDIO_HAL=default-aidl TARGET_AUDIO_EFFECT_HAL=none TARGET_AUDIO_POLICY=none",
               },
           ]
 
@@ -95,11 +112,6 @@ jobs:
         env:
           INPUT_SUBSYSTEMS: ${{ inputs.subsystems }}
 
-  # ---------------------------------------------------------------------------
-  # Stage 1: Independent per-subsystem compilation (parallel matrix runners)
-  # Each runner builds ONLY its own HAL modules (much smaller graph & RAM
-  # footprint than full vendorimage) and packages $OUT/vendor into an overlay.
-  # ---------------------------------------------------------------------------
   build-subsystem:
     needs: plan
     runs-on: ubuntu-latest
@@ -107,240 +119,56 @@ jobs:
     strategy:
       fail-fast: false
       matrix: ${{ fromJson(needs.plan.outputs.matrix) }}
-    env:
-      CLANG_VERSION: r614150
-      TOOLCHAIN_ROOT: ${{ github.workspace }}/toolchain
-
     steps:
-      - name: Checkout device tree (for scripts)
+      - name: Checkout device tree
         uses: actions/checkout@v6
 
-      - name: Free disk space first (fastfree scorch, 50 GiB target)
-        timeout-minutes: 10
-        run: |
-          sudo python3 "$GITHUB_WORKSPACE/scripts/fastfree.py" scorch --target-gb 50
-
-      - name: Configure swap space (24 GiB disk fallback, pri=10)
-        uses: pierotofy/set-swap-space@master
+      - name: Setup common AOSP slim build environment
+        id: setup-env
+        uses: ./.github/actions/aosp-slim-env
         with:
-          swap-size-gb: 24
-
-      - name: Enable zram (12 GiB zstd, pri=100) ahead of disk swap
-        run: |
-          if swapon --show=NAME --noheadings | grep -qx '/swapfile'; then
-            sudo swapoff /swapfile
-            sudo swapon -p 10 /swapfile
-          fi
-          if sudo modprobe zram num_devices=1 2>/dev/null; then
-            echo zstd | sudo tee /sys/block/zram0/comp_algorithm >/dev/null || true
-            echo 12G | sudo tee /sys/block/zram0/disksize >/dev/null
-            sudo mkswap /dev/zram0
-            sudo swapon -p 100 /dev/zram0
-            sudo sysctl -w vm.page-cluster=0 >/dev/null || true
-          fi
-          swapon --show
-          free -h
-
-      - name: Install Android build dependencies & repo tool
-        timeout-minutes: 10
-        run: |
-          echo 'Acquire::ForceIPv4 "true";' | sudo tee /etc/apt/apt.conf.d/99force-ipv4
-          echo 'Acquire::http::Pipeline-Depth "0";' | sudo tee -a /etc/apt/apt.conf.d/99force-ipv4
-          if [ -f /etc/apt/apt-mirrors.txt ]; then
-            printf 'http://azure.archive.ubuntu.com/ubuntu\tpriority:1\nhttps://archive.ubuntu.com/ubuntu\tpriority:2\n' | sudo tee /etc/apt/apt-mirrors.txt
-          fi
-          sudo sed -i 's|mirror+file:/etc/apt/apt-mirrors.txt|http://azure.archive.ubuntu.com/ubuntu|g' /etc/apt/sources.list.d/ubuntu.sources 2>/dev/null || true
-          sudo sed -i 's|http://.*ec2.archive.ubuntu.com/ubuntu|http://azure.archive.ubuntu.com/ubuntu|g' /etc/apt/sources.list.d/* /etc/apt/sources.list /etc/apt/apt-mirrors.txt 2>/dev/null || true
-          sudo find /etc/apt/sources.list.d/ -type f ! -name "*ubuntu*" -delete 2>/dev/null || true
-
-          sudo apt-get -o Acquire::Retries="3" update -qq
-          DEBIAN_FRONTEND=noninteractive sudo apt-get -o Acquire::Retries="3" install -y --no-install-recommends \
-            ccache device-tree-compiler g++-multilib gcc-multilib git-lfs \
-            kmod lib32ncurses-dev lib32z1-dev libelf-dev libncurses-dev \
-            libxml2-utils lz4 python-is-python3
-
-          mkdir -p "$HOME/bin"
-          curl -fsSL https://storage.googleapis.com/git-repo-downloads/repo -o "$HOME/bin/repo"
-          chmod +x "$HOME/bin/repo"
-          sudo ln -sf "$HOME/bin/repo" /usr/local/bin/repo
-          git config --global user.name "sysretq0"
-          git config --global user.email "324514544+sysretq0@users.noreply.github.com"
-          git config --global color.ui false
-
-      - name: Restore full Google Clang cache (with libc++)
-        id: clang-cache
-        uses: actions/cache/restore@v6
-        with:
-          path: toolchain/clang-${{ env.CLANG_VERSION }}
-          key: aosp-clang-${{ env.CLANG_VERSION }}-full-${{ runner.os }}
-
-      - name: Setup Google Clang (full, with libc++)
-        timeout-minutes: 10
-        run: |
-          TOOL_SCRIPT="$RUNNER_TEMP/setup-google-clang.sh"
-          curl -fsSL --retry 3 \
-            https://raw.githubusercontent.com/sysretq0/advan-x1-android-mainline/main/scripts/setup-google-clang.sh \
-            -o "$TOOL_SCRIPT"
-          chmod +x "$TOOL_SCRIPT"
-          CLANG_DIR="$("$TOOL_SCRIPT")"
-          echo "$CLANG_DIR/bin" >> "$GITHUB_PATH"
-          echo "CLANG_DIR=$CLANG_DIR" >> "$GITHUB_ENV"
-          "$CLANG_DIR/bin/clang" --version | head -n 2
-          test -f "$CLANG_DIR/android_libc++/platform/aarch64/lib/libc++_static.a"
-
-      - name: Restore ccache
-        id: ccache-restore
-        if: ${{ inputs.use_ccache == true }}
-        uses: actions/cache/restore@v6
-        with:
-          path: ~/.cache/ccache
-          key: ccache-los24-subsys-${{ matrix.id }}-${{ runner.os }}-${{ github.ref_name }}-${{ github.sha }}
-          restore-keys: |
-            ccache-los24-subsys-${{ matrix.id }}-${{ runner.os }}-${{ github.ref_name }}-
-            ccache-los24-vendor-slim-${{ runner.os }}-${{ github.ref_name }}-
-            ccache-los24-recovery-${{ runner.os }}-main-
-
-      - name: Configure ccache
-        run: |
-          if [ "${{ inputs.use_ccache }}" = "true" ]; then
-            mkdir -p ~/.cache/ccache
-            ccache --set-config=max_size=4.5G
-            ccache --set-config=compression=true
-            ccache --set-config=compression_level=6
-            ccache --set-config=base_dir="$GITHUB_WORKSPACE/los"
-            ccache --set-config=compiler_check="%compiler% --version"
-            ccache --set-config=sloppiness=time_macros,include_file_mtime,file_macro
-            ccache -z
-            echo "USE_CCACHE=1" >> "$GITHUB_ENV"
-            echo "CCACHE_EXEC=/usr/bin/ccache" >> "$GITHUB_ENV"
-            echo "CCACHE_DIR=$HOME/.cache/ccache" >> "$GITHUB_ENV"
-            echo "CCACHE_BASEDIR=$GITHUB_WORKSPACE/los" >> "$GITHUB_ENV"
-            echo "CCACHE_NOHASHDIR=true" >> "$GITHUB_ENV"
-            ccache -s
-          fi
-
-      - name: Sync slim vendor_oss manifest
-        run: |
-          mkdir -p "$GITHUB_WORKSPACE/los/.repo/local_manifests"
-          cd "$GITHUB_WORKSPACE/los"
-
-          timeout 300 repo init --depth=1 --partial-clone --clone-filter=blob:none \
-            -u https://github.com/sysretq0/android_device_advan_x1.git \
-            -m local_manifests/vendor_oss.xml -b main
-
-          timeout 900 repo sync -c --no-tags --no-clone-bundle -j"$(nproc)" --fail-fast || \
-            timeout 900 repo sync -c --no-tags --no-clone-bundle -j2
-          df -h
-
-      - name: Point libc++_static at cached Google Clang & apply minimal-tree patches
-        run: |
-          python3 - <<'PY'
-          import os, shutil
-          top = os.path.join(os.environ["GITHUB_WORKSPACE"], "los")
-          src = os.path.join(top, "device/advan/x1_mainline/clang_overlay")
-          dst = os.path.join(top, "prebuilts/clang/host/linux-x86")
-          os.makedirs(os.path.join(dst, "soong"), exist_ok=True)
-          for name, target in (
-              ("Android.bp.in", "Android.bp"),
-              ("soong/Android.bp.in", "soong/Android.bp"),
-              ("soong/clangprebuilts.go", "soong/clangprebuilts.go"),
-          ):
-              shutil.copyfile(os.path.join(src, name), os.path.join(dst, target))
-          link = os.path.join(dst, "clang-" + os.environ["CLANG_VERSION"])
-          if os.path.lexists(link):
-              os.unlink(link)
-          os.symlink(os.environ["CLANG_DIR"], link)
-          PY
-          echo "LLVM_PREBUILTS_VERSION=clang-${{ env.CLANG_VERSION }}" >> "$GITHUB_ENV"
-
-          BP="$GITHUB_WORKSPACE/los/device/advan/x1_mainline/configs/fstab/Android.bp"
-          if [ "${{ inputs.storage_mode }}" = "pristine" ]; then
-            sed -i 's|src: "fstab.mt6789.twin"|src: "fstab.mt6789"|' "$BP"
-          fi
-
-          cd "$GITHUB_WORKSPACE/los/system/sepolicy"
-          git apply "$GITHUB_WORKSPACE/los/device/advan/x1_mainline/patches/sepolicy-non-fuzz.patch"
-          patch -p1 -d "$GITHUB_WORKSPACE/los" < "$GITHUB_WORKSPACE/los/device/advan/x1_mainline/patches/no-errorprone.patch"
-          # external/turbine is not in the slim manifest; declare the
-          # prebuilt host jar that is already synced in prebuilts/build-tools.
-          patch -p1 -d "$GITHUB_WORKSPACE/los" < "$GITHUB_WORKSPACE/los/device/advan/x1_mainline/patches/prebuilts-build-tools-turbine-prebuilt.patch"
-          patch -p1 -d "$GITHUB_WORKSPACE/los/vendor/lineage" < "$GITHUB_WORKSPACE/los/device/advan/x1_mainline/patches/vendor-lineage-no-zstd.patch"
-          patch -p1 -d "$GITHUB_WORKSPACE/los/system/core" < "$GITHUB_WORKSPACE/los/device/advan/x1_mainline/patches/system-core-libsysutils-recovery.patch"
-          patch -p1 -d "$GITHUB_WORKSPACE/los/system/unwinding" < "$GITHUB_WORKSPACE/los/device/advan/x1_mainline/patches/system-unwinding-demangle.patch"
-          patch -p1 -d "$GITHUB_WORKSPACE/los/hardware/interfaces" < "$GITHUB_WORKSPACE/los/device/advan/x1_mainline/patches/health-loop-properties-include.patch"
-          patch -p1 -d "$GITHUB_WORKSPACE/los/hardware/interfaces" < "$GITHUB_WORKSPACE/los/device/advan/x1_mainline/patches/hardware-interfaces-audio-aidl-minimal.patch"
-          patch -p1 -d "$GITHUB_WORKSPACE/los/hardware/mainline/common" < "$GITHUB_WORKSPACE/los/device/advan/x1_mainline/patches/hardware-mainline-common-disable-bt-audio.patch"
-          # hardware/mainline/common is its own soong_namespace; without the
-          # global import it cannot see AndroidGlobalLintChecker or
-          # org.lineageos.platform-res from the slim manifest.
-          patch -p1 -d "$GITHUB_WORKSPACE/los" < "$GITHUB_WORKSPACE/los/device/advan/x1_mainline/patches/hardware-mainline-common-import-global-namespace.patch"
-          # The real Kotlin trees from vendor_oss.xml define these modules;
-          # recovery_stubs' empty bootstrap copies collide with them.
-          patch -p1 -d "$GITHUB_WORKSPACE/los" < "$GITHUB_WORKSPACE/los/device/advan/x1_mainline/patches/recovery-stubs-drop-duplicate-modules.patch"
-          patch -p1 -d "$GITHUB_WORKSPACE/los/build/make" < "$GITHUB_WORKSPACE/los/device/advan/x1_mainline/patches/build-make-no-audiopreprocessing.patch"
-          patch -p1 -d "$GITHUB_WORKSPACE/los/external/tinyalsa_new" < "$GITHUB_WORKSPACE/los/device/advan/x1_mainline/patches/tinyalsa-new-no-ubsan-diag.patch"
-
-          cd "$GITHUB_WORKSPACE/los"
-          ./device/advan/x1_mainline/scripts/fetch-kernel.sh
+          fastfree_target_gb: '50'
+          with_vendor_hals: 'true'
+          storage_mode: ${{ inputs.storage_mode }}
+          kernel_tarball_url: ${{ inputs.kernel_tarball_url }}
+          use_ccache: ${{ inputs.use_ccache }}
+          ccache_key_id: subsys-${{ matrix.id }}
 
       - name: Build subsystem (${{ matrix.id }})
         id: compile
         timeout-minutes: 60
+        env:
+          STORAGE_MODE: ${{ inputs.storage_mode }}
+          TARGET_GRAPHICS: none
+          TARGET_GRAPHICS_EGL: none
+          TARGET_GRAPHICS_VULKAN: none
+          TARGET_GRAPHICS_ALLOCATOR_HAL: none
+          TARGET_GRAPHICS_COMPOSER_HAL: none
+          TARGET_HEALTH_HAL: none
+          TARGET_LIGHT_HAL: none
+          TARGET_POWER_HAL: none
+          TARGET_MEMTRACK_HAL: none
+          TARGET_VIBRATOR_HAL: none
+          TARGET_USB_HAL: none
+          TARGET_USB_GADGET_HAL: none
+          TARGET_AUDIO_HAL: none
+          TARGET_AUDIO_EFFECT_HAL: none
+          TARGET_AUDIO_POLICY: none
+          TARGET_BLUETOOTH_HAL: none
+          TARGET_CAMERA_PROVIDER_HAL: none
+          TARGET_SENSORS_HAL: none
+          TARGET_HOSTAPD_AND_WPA_SUPPLICANT_FORM: none
+          TARGET_ENABLE_FBKEYBOARD: 'false'
+          TARGET_KEYMINT_HAL_DEFAULT_INSIDE_APEX: 'false'
         run: |
-          cd "$GITHUB_WORKSPACE/los"
-          TWIN=true
-          if [ "${{ inputs.storage_mode }}" = "pristine" ]; then
-            TWIN=false
-          fi
-          set +u
-          source build/envsetup.sh
-          source vendor/lineage/vars/aosp_target_release
-
-          export TARGET_ADVAN_X1_TWIN_STORAGE="$TWIN"
-          export TARGET_GRAPHICS=none
-          export TARGET_GRAPHICS_EGL=none
-          export TARGET_GRAPHICS_VULKAN=none
-          export TARGET_GRAPHICS_ALLOCATOR_HAL=none
-          export TARGET_GRAPHICS_COMPOSER_HAL=none
-          export TARGET_HEALTH_HAL=none
-          export TARGET_LIGHT_HAL=none
-          export TARGET_USB_HAL=none
-          export TARGET_AUDIO_HAL=none
-          export TARGET_BLUETOOTH_HAL=none
-          export TARGET_CAMERA_PROVIDER_HAL=none
-          export TARGET_SENSORS_HAL=none
-          export TARGET_HOSTAPD_AND_WPA_SUPPLICANT_FORM=none
-          export TARGET_ENABLE_FBKEYBOARD=false
-          export TARGET_KEYMINT_HAL_DEFAULT_INSIDE_APEX=false
-
-          # Apply this subsystem's specific HAL env overrides
           for kv in ${{ matrix.hal_env }}; do
             export "$kv"
           done
-
-          (
-            while sleep 60; do
-              MEM=$(free -m | awk '/Mem:/ {printf "ram=%d/%dM(avail=%dM)", $3, $2, $7} /Swap:/ {printf " swap=%d/%dM", $3, $2}')
-              TOP=$(ps -eo comm=,rss= --sort=-rss | head -n 4 | awk '{printf "%s(%dM) ", $1, $2/1024}')
-              echo "[heartbeat $(date -u +%H:%M:%S)] $MEM | top-rss: $TOP"
-            done
-          ) &
-          HB_PID=$!
-          trap 'kill "$HB_PID" 2>/dev/null || true' EXIT
-
-          lunch "lineage_x1_mainline-${aosp_target_release}-userdebug"
           echo "=== Building subsystem=${{ matrix.id }} targets=${{ matrix.targets }} ==="
-          m -j"$(nproc)" -k ALLOW_MISSING_DEPENDENCIES=true ${{ matrix.targets }}
-
-          if [ "${{ inputs.use_ccache }}" = "true" ]; then
-            ccache -s
-          fi
-          swapon --show || true
-          free -h
-          df -h
+          "$GITHUB_WORKSPACE/scripts/ci/build-soong.sh" ${{ matrix.targets }}
 
       - name: Save subsystem ccache
-        if: ${{ (steps.compile.outcome == 'success' || steps.compile.outcome == 'failure') && inputs.use_ccache == true && steps.ccache-restore.outputs.cache-hit != 'true' }}
+        if: ${{ (steps.compile.outcome == 'success' || steps.compile.outcome == 'failure') && inputs.use_ccache == true && steps.setup-env.outputs.ccache-hit != 'true' }}
         uses: actions/cache/save@v6
         with:
           path: ~/.cache/ccache
@@ -357,7 +185,6 @@ jobs:
           echo "Total packaged files/symlinks: $COUNT"
           test "$COUNT" -gt 0
 
-          # Record manifest of contents + ELF dynamic deps for hybrid vendor_a patching
           STAGE="$GITHUB_WORKSPACE/pkg-${{ matrix.id }}"
           mkdir -p "$STAGE"
           cp -a "$VENDOR_DIR" "$STAGE/vendor"
@@ -380,9 +207,6 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-  # ---------------------------------------------------------------------------
-  # Stage 2: Collect all built subsystem overlays into one rolling release
-  # ---------------------------------------------------------------------------
   collect-subsystems:
     needs: build-subsystem
     if: ${{ always() && !cancelled() && inputs.publish_release == true }}
@@ -403,16 +227,23 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPO: ${{ github.repository }}
         run: |
+          mkdir -p collected
           cd collected
-          ls -lh
-          sha256sum *.tar.xz > SHA256SUMS.txt
+          shopt -s nullglob
+          TARS=(*.tar.xz)
+          if [ ${#TARS[@]} -eq 0 ]; then
+            echo "No succeeded subsystem tarballs to publish."
+            exit 1
+          fi
+          ls -lh "${TARS[@]}"
+          sha256sum "${TARS[@]}" > SHA256SUMS.txt
           cat SHA256SUMS.txt
           NOTES="Modular per-subsystem OSS vendor overlays (run ${GITHUB_RUN_ID}, commit ${GITHUB_SHA::7})."
           if gh release view ci-subsystems-oss -R "$REPO" >/dev/null 2>&1; then
-            gh release upload ci-subsystems-oss -R "$REPO" *.tar.xz SHA256SUMS.txt --clobber
+            gh release upload ci-subsystems-oss -R "$REPO" "${TARS[@]}" SHA256SUMS.txt --clobber
             gh release edit ci-subsystems-oss -R "$REPO" --notes "$NOTES"
           else
-            gh release create ci-subsystems-oss -R "$REPO" *.tar.xz SHA256SUMS.txt \
+            gh release create ci-subsystems-oss -R "$REPO" "${TARS[@]}" SHA256SUMS.txt \
               --title "Advan X1 Modular OSS Vendor Subsystems (ci-subsystems-oss)" \
               --notes "$NOTES" \
               --prerelease
