@@ -23,12 +23,6 @@ prebuilt_etc {
     recovery: true,
 }
 
-sh_binary {
-    name: "ccci-fsd-launch.sh",
-    src: "ccci-fsd-launch.sh",
-    vendor: true,
-}
-
 cc_binary {
     name: "recovery_udc_init",
     srcs: ["recovery_udc_init.cpp"],
@@ -39,10 +33,4 @@ cc_binary {
         "-Werror",
     ],
     recovery: true,
-}
-
-sh_binary {
-    name: "ccci-fsd-launch.sh",
-    src: "ccci-fsd-launch.sh",
-    vendor: true,
 }

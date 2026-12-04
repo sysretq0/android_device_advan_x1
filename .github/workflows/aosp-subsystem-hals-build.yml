@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       subsystems:
-        description: "Comma-separated subsystems (or 'all'): graphics-allocator,graphics-composer,security,health-boot,light,power-vibrator,usb,sensors,audio,bluetooth,wifi,mtk-daemons"
+        description: "Comma-separated subsystems (or 'all'): graphics-allocator,graphics-composer,security,health-boot,light,power-vibrator,usb,sensors,audio"
         required: false
         default: "all"
       kernel_tarball_url:
@@ -92,21 +92,6 @@ jobs:
                   "id": "audio",
                   "targets": "com.android.hardware.audio.mainline framework_compatibility_matrix.mainline.audio.xml alsa_lib_conf alsa_lib_conf_cards alsa_lib_conf_ctl alsa_lib_conf_pcm alsa-ucm-conf-base tinyplay2 tinycap2 tinymix2",
                   "hal_env": "TARGET_AUDIO_HAL=mainline TARGET_AUDIO_MAINLINE_UCM_PROFILES=none TARGET_AUDIO_EFFECT_HAL=none TARGET_AUDIO_POLICY=none",
-              },
-              {
-                  "id": "bluetooth",
-                  "targets": "android.hardware.bluetooth-service.default android.hardware.bluetooth.prebuilt.xml",
-                  "hal_env": "TARGET_BLUETOOTH_HAL=default-aidl",
-              },
-              {
-                  "id": "wifi",
-                  "targets": "android.hardware.wifi-service android.hardware.wifi.prebuilt.xml com.android.hardware.wpa_supplicant",
-                  "hal_env": "TARGET_HOSTAPD_AND_WPA_SUPPLICANT_FORM=apex-aosp",
-              },
-              {
-                  "id": "mtk-daemons",
-                  "targets": "mtk-wmt-init ccci_fsd ccci_rpcd ccci-fsd-launch.sh init.mt6789.rc ueventd.mt6789.rc modules.load.normal",
-                  "hal_env": "",
               },
           ]
 

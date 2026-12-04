@@ -72,14 +72,7 @@ PRODUCT_PACKAGES += \
     ueventd.mt6789.rc \
     modules.load.basic \
     modules.load.normal \
-    zram.rc \
-    ccci-fsd-launch.sh
-
-# Stage 6e/6f native init helpers (CONNSYS WMT + CCCI modem NVRAM/RPC)
-PRODUCT_PACKAGES += \
-    mtk-wmt-init \
-    ccci_fsd \
-    ccci_rpcd
+    zram.rc
 
 # OSS OP-TEE TEE stack (libteec + tee-supplicant + KeyMint + Gatekeeper AIDL HALs)
 PRODUCT_PACKAGES += \
@@ -88,18 +81,20 @@ PRODUCT_PACKAGES += \
     android.hardware.security.keymint-service.optee \
     android.hardware.gatekeeper-service.optee
 
-# Core hardware + connectivity + telephony/IMS feature descriptors:
+# Core hardware + Stage 6d IIO sensor + telephony/IMS feature descriptors:
 # Android 17 SystemUI MobileConnectionsRepository eagerly injects ImsManager
 # and CarrierConfigManager via Dagger; without telephony.subscription +
 # telephony.ims features, SystemServiceRegistry returns null and SystemUI
 # crash-loops every 500ms, preventing KeyguardService/bootanim exit.
 PRODUCT_COPY_FILES += \
     frameworks/native/data/etc/handheld_core_hardware.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/handheld_core_hardware.xml \
+    frameworks/native/data/etc/android.hardware.sensor.accelerometer.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.sensor.accelerometer.xml \
+    frameworks/native/data/etc/android.hardware.sensor.compass.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.sensor.compass.xml \
+    frameworks/native/data/etc/android.hardware.sensor.gyroscope.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.sensor.gyroscope.xml \
+    frameworks/native/data/etc/android.hardware.sensor.light.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.sensor.light.xml \
+    frameworks/native/data/etc/android.hardware.sensor.proximity.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.sensor.proximity.xml \
     frameworks/native/data/etc/android.hardware.telephony.subscription.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.telephony.subscription.xml \
-    frameworks/native/data/etc/android.hardware.telephony.ims.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.telephony.ims.xml \
-    frameworks/native/data/etc/android.hardware.wifi.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.wifi.xml \
-    frameworks/native/data/etc/android.hardware.bluetooth.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.bluetooth.xml \
-    frameworks/native/data/etc/android.hardware.bluetooth_le.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.bluetooth_le.xml
+    frameworks/native/data/etc/android.hardware.telephony.ims.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.telephony.ims.xml
 
 # Lineage light HAL: scan /sys/class/backlight/ automatically (pwm-backlight)
 TARGET_LIGHT_HAL_SCAN_FOR_BACKLIGHT_DEVICES ?= true

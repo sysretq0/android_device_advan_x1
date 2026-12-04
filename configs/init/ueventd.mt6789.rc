@@ -11,14 +11,3 @@ modalias_handling enabled
 # OP-TEE secure world conduit (/dev/tee0 for HALs, /dev/teepriv0 for tee-supplicant)
 /dev/tee0                 0660   system     drmrpc
 /dev/teepriv0             0660   system     system
-
-# CONNSYS WMT / Wi-Fi / Bluetooth nodes
-/dev/wmtdetect            0660   system     system
-/dev/stpwmt               0660   system     system
-/dev/wmtWifi              0660   wifi       wifi
-
-# CCCI Modem nodes
-/dev/ccci_fs              0660   radio      radio
-/dev/ccci_rpc             0660   radio      radio
-/dev/ccci_aud             0660   audio      audio
-/dev/wwan0at0             0660   radio      radio

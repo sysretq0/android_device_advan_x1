@@ -101,9 +101,9 @@ jobs:
           TARGET_AUDIO_MAINLINE_UCM_PROFILES: none
           TARGET_AUDIO_EFFECT_HAL: none
           TARGET_AUDIO_POLICY: none
-          TARGET_BLUETOOTH_HAL: default-aidl
+          TARGET_BLUETOOTH_HAL: none
           TARGET_CAMERA_PROVIDER_HAL: none
-          TARGET_HOSTAPD_AND_WPA_SUPPLICANT_FORM: apex-aosp
+          TARGET_HOSTAPD_AND_WPA_SUPPLICANT_FORM: none
           TARGET_ENABLE_FBKEYBOARD: 'false'
           TARGET_SUPPORTS_HARDWARE_BACKED_SECURITY: 'true'
         run: |

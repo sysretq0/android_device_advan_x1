@@ -23,14 +23,3 @@
 
 # Stage 6c mainline audio persisted settings
 /data/vendor/mainline_audio(/.*)?	u:object_r:vendor_data_file:s0
-
-# Stage 6e/6f CONNSYS & CCCI modem helpers + devices
-/vendor/bin/mtk-wmt-init	u:object_r:vendor_file:s0
-/vendor/bin/ccci_fsd	u:object_r:vendor_file:s0
-/vendor/bin/ccci_rpcd	u:object_r:vendor_file:s0
-/vendor/bin/ccci-fsd-launch\.sh	u:object_r:vendor_file:s0
-/dev/wmtdetect	u:object_r:vendor_device:s0
-/dev/stpwmt	u:object_r:vendor_device:s0
-/dev/wmtWifi	u:object_r:vendor_device:s0
-/dev/ccci_.*	u:object_r:radio_device:s0
-/dev/wwan0at0	u:object_r:radio_device:s0
