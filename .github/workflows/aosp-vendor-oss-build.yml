@@ -99,7 +99,7 @@ jobs:
           TARGET_SENSORS_HAL_MAINLINE_VIRTUAL_BACKEND: 'false'
           TARGET_AUDIO_HAL: mainline
           TARGET_AUDIO_MAINLINE_UCM_PROFILES: none
-          TARGET_AUDIO_EFFECT_HAL: none
+          TARGET_AUDIO_EFFECT_HAL: ''
           TARGET_AUDIO_POLICY: none
           TARGET_BLUETOOTH_HAL: none
           TARGET_CAMERA_PROVIDER_HAL: none

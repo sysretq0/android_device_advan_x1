@@ -115,6 +115,9 @@ endif
 ifeq ($(TARGET_AUDIO_HAL),mainline)
 TARGET_AUDIO_MAINLINE_UCM_PROFILES ?= none
 $(call soong_config_set_bool,mainline_audio,disable_bluetooth,true)
+ifeq ($(filter legacy,$(TARGET_AUDIO_EFFECT_HAL)),)
+$(call soong_config_set_bool,mainline_audio,internal_effects,true)
+endif
 PRODUCT_COPY_FILES += \
     $(DEVICE_PATH)/configs/audio/ucm2/MediaTek/mt6789-mt6366/mt6789-mt6366.conf:$(TARGET_COPY_OUT_VENDOR)/etc/alsa/ucm2/MediaTek/mt6789-mt6366/mt6789-mt6366.conf \
     $(DEVICE_PATH)/configs/audio/ucm2/MediaTek/mt6789-mt6366/HiFi.conf:$(TARGET_COPY_OUT_VENDOR)/etc/alsa/ucm2/MediaTek/mt6789-mt6366/HiFi.conf \
