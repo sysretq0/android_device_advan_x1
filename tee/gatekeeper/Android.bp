@@ -8,6 +8,7 @@ package {
 cc_binary {
     name: "android.hardware.gatekeeper-service.optee",
     vendor: true,
+    recovery_available: true,
     relative_install_path: "hw",
     init_rc: ["android.hardware.gatekeeper-service.optee.rc"],
     srcs: [

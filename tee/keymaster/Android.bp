@@ -11,6 +11,7 @@ cc_binary {
     init_rc: ["keymint/android.hardware.security.keymint-service.optee.rc"],
     vintf_fragments: ["keymint/android.hardware.security.keymint-service.optee.xml"],
     vendor: true,
+    recovery_available: true,
     cflags: [
         "-Wall",
         "-Wextra",

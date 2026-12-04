@@ -62,7 +62,16 @@ vendorimage vendor_dlkmimage` — via the same slim AOSP environment used
 by `aosp-recovery-build.yml` and `aosp-vendor-oss-build.yml`. It does
 not pack minimal images: the vendor_boot ramdisk is verified to contain
 the recovery binaries and fstab, and vendor.img is spot-checked for the
-HALs. The old minimal packer (`scripts/build-bringup-images.py`,
+HALs. Recovery now carries the same OP-TEE stack as vendor
+(tee-supplicant, KeyMint, Gatekeeper, libteec, both TAs, started by
+`init.recovery.mt6789.rc`), and AVB is configured with explicit
+chained vbmeta_system / vbmeta_vendor keys in `BoardConfig.mk`
+(no recovery partition, so recovery resources are verified via the
+vendor_boot AVB chain). After flashing slot `_a` on-device, run
+`avb-reseal.py reseal --slot a --partitions boot,vendor_boot,dtbo,
+vendor,vendor_dlkm` (android-mainline-bringup skill) so the rebuilt
+dm-verity hashtrees and re-signed vbmeta match the new images.
+The old minimal packer (`scripts/build-bringup-images.py`,
 empty boot ramdisk, fstab-only vendor ramdisk, 32 MiB vendor.img /
 16 MiB vendor_dlkm.img) was removed.
 

@@ -81,6 +81,19 @@ PRODUCT_PACKAGES += \
     android.hardware.security.keymint-service.optee \
     android.hardware.gatekeeper-service.optee
 
+# Same OP-TEE stack in recovery (vendor_boot ramdisk), so recovery can
+# use the same TEE as vendor instead of lagging behind it: tee-supplicant
+# + KeyMint + Gatekeeper + libteec, started by init.recovery.mt6789.rc.
+# The .recovery variants exist because tee/keymaster and
+# tee/gatekeeper set recovery_available: true, and
+# patches/optee-client-recovery.patch adds recovery_available to
+# libteec / tee-supplicant in external/optee_client (upstream has none).
+PRODUCT_PACKAGES += \
+    libteec.recovery \
+    tee-supplicant.recovery \
+    android.hardware.security.keymint-service.optee.recovery \
+    android.hardware.gatekeeper-service.optee.recovery
+
 # Core hardware + Stage 6d IIO sensor + telephony/IMS feature descriptors:
 # Android 17 SystemUI MobileConnectionsRepository eagerly injects ImsManager
 # and CarrierConfigManager via Dagger; without telephony.subscription +

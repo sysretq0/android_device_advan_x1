@@ -193,6 +193,14 @@ jobs:
               "system/bin/sh",
               "system/bin/toybox",
               "first_stage_ramdisk/system/etc/fstab.mt6789",
+              # Recovery OP-TEE stack, same as vendor: without these,
+              # recovery cannot use the TEE at all (no KeyMint /
+              # Gatekeeper, no decryption).
+              "system/bin/tee-supplicant",
+              "system/bin/hw/android.hardware.security.keymint-service.optee",
+              "system/bin/hw/android.hardware.gatekeeper-service.optee",
+              "vendor/lib/optee_armtz/4d573443-6a56-4272-ac6f-2425af9ef9bb.ta",
+              "vendor/lib/optee_armtz/dba51a17-0563-11e7-93b1-6fa7b0071a51.ta",
           ):
               assert any(e.endswith(req) for e in entries), f"Missing required entry in vendor_ramdisk: {req}"
           print("vendor_ramdisk content verification: OK")

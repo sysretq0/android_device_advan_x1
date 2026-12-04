@@ -221,6 +221,7 @@ runs:
         patch -p1 -d "$GITHUB_WORKSPACE/los" < "$PATCHES/no-errorprone.patch"
         patch -p1 -d "$GITHUB_WORKSPACE/los/vendor/lineage" < "$PATCHES/vendor-lineage-no-zstd.patch"
         patch -p1 -d "$GITHUB_WORKSPACE/los/system/core" < "$PATCHES/system-core-libsysutils-recovery.patch"
+        patch -p1 -d "$GITHUB_WORKSPACE/los/external/optee_client" < "$PATCHES/optee-client-recovery.patch"
         patch -p1 -d "$GITHUB_WORKSPACE/los/system/unwinding" < "$PATCHES/system-unwinding-demangle.patch"
 
         if [ "${{ inputs.with_vendor_hals }}" = "true" ]; then

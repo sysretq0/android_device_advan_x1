@@ -1,0 +1,18 @@
+--- a/Android.bp
++++ b/Android.bp
+@@ -120,6 +120,7 @@
+ cc_library_shared {
+     name: "libteec",
+     vendor: true,
++    recovery_available: true,
+     compile_multilib: "both",
+     defaults: [
+         "optee_client_cflags_defaults",
+@@ -271,6 +271,7 @@
+ cc_binary {
+     name: "tee-supplicant",
+     vendor: true,
++    recovery_available: true,
+     defaults: [
+         "optee_client_cflags_defaults",
+         "optee_client_tee_supplicant_defaults",

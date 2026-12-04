@@ -6,11 +6,42 @@
 on early-init
     chmod 0640 /sys/fs/pstore/console-ramoops-0
     chmod 0640 /sys/fs/pstore/dmesg-ramoops-0
+    # OP-TEE secure-world conduit, same permissions as ueventd.mt6789.rc:
+    # /dev/tee0 for the HALs, /dev/teepriv0 for tee-supplicant.
+    chown system drmrpc /dev/tee0
+    chmod 0660 /dev/tee0
+    chown system system /dev/teepriv0
+    chmod 0660 /dev/teepriv0
 
 on early-fs
     setprop sys.usb.configfs 1
     exec u:r:recovery:s0 -- /system/bin/recovery_udc_init
+    # OP-TEE in recovery, same stack as vendor: tee-supplicant first,
+    # then KeyMint / Gatekeeper in early-boot, so the supplicant is up
+    # before any HAL opens a TEEC session. TAs are staged to the
+    # recovery ramdisk at /vendor/lib/optee_armtz (firmware-vendor.mk);
+    # /metadata/tee is the REE filesystem, as in init.mt6789.rc.
+    mkdir /metadata/tee 0770 system system
+    restorecon_recursive /metadata/tee
+    start recovery.tee-supplicant
 
 on early-boot
     # Ensure PWM backlight is visible before recovery UI draws its first frame
     write /sys/class/backlight/backlight/brightness 80
+    start recovery.keymint-optee
+    start recovery.gatekeeper-optee
+
+service recovery.tee-supplicant /system/bin/tee-supplicant -l /vendor/lib/optee_armtz
+    user system
+    group system
+    disabled
+
+service recovery.keymint-optee /system/bin/hw/android.hardware.security.keymint-service.optee
+    user system
+    group system drmrpc shell
+    disabled
+
+service recovery.gatekeeper-optee /system/bin/hw/android.hardware.gatekeeper-service.optee
+    user system
+    group system shell
+    disabled
