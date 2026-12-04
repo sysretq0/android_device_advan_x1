@@ -72,7 +72,14 @@ PRODUCT_PACKAGES += \
     ueventd.mt6789.rc \
     modules.load.basic \
     modules.load.normal \
-    zram.rc
+    zram.rc \
+    ccci-fsd-launch.sh
+
+# Stage 6e/6f native init helpers (CONNSYS WMT + CCCI modem NVRAM/RPC)
+PRODUCT_PACKAGES += \
+    mtk-wmt-init \
+    ccci_fsd \
+    ccci_rpcd
 
 # OSS OP-TEE TEE stack (libteec + tee-supplicant + KeyMint + Gatekeeper AIDL HALs)
 PRODUCT_PACKAGES += \
@@ -81,7 +88,7 @@ PRODUCT_PACKAGES += \
     android.hardware.security.keymint-service.optee \
     android.hardware.gatekeeper-service.optee
 
-# Core hardware + telephony/IMS feature descriptors:
+# Core hardware + connectivity + telephony/IMS feature descriptors:
 # Android 17 SystemUI MobileConnectionsRepository eagerly injects ImsManager
 # and CarrierConfigManager via Dagger; without telephony.subscription +
 # telephony.ims features, SystemServiceRegistry returns null and SystemUI
@@ -89,7 +96,10 @@ PRODUCT_PACKAGES += \
 PRODUCT_COPY_FILES += \
     frameworks/native/data/etc/handheld_core_hardware.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/handheld_core_hardware.xml \
     frameworks/native/data/etc/android.hardware.telephony.subscription.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.telephony.subscription.xml \
-    frameworks/native/data/etc/android.hardware.telephony.ims.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.telephony.ims.xml
+    frameworks/native/data/etc/android.hardware.telephony.ims.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.telephony.ims.xml \
+    frameworks/native/data/etc/android.hardware.wifi.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.wifi.xml \
+    frameworks/native/data/etc/android.hardware.bluetooth.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.bluetooth.xml \
+    frameworks/native/data/etc/android.hardware.bluetooth_le.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.bluetooth_le.xml
 
 # Lineage light HAL: scan /sys/class/backlight/ automatically (pwm-backlight)
 TARGET_LIGHT_HAL_SCAN_FOR_BACKLIGHT_DEVICES ?= true
@@ -104,6 +114,17 @@ PRODUCT_COPY_FILES += \
     frameworks/av/services/audiopolicy/config/r_submix_audio_policy_configuration.xml:$(TARGET_COPY_OUT_VENDOR)/etc/r_submix_audio_policy_configuration.xml \
     frameworks/av/services/audiopolicy/config/audio_policy_volumes.xml:$(TARGET_COPY_OUT_VENDOR)/etc/audio_policy_volumes.xml \
     frameworks/av/services/audiopolicy/config/default_volume_tables.xml:$(TARGET_COPY_OUT_VENDOR)/etc/default_volume_tables.xml
+endif
+
+# Stage 6c Mainline ALSA UCM2 profiles for mt6789-mt6366 (without BT audio provider yet)
+ifeq ($(TARGET_AUDIO_HAL),mainline)
+TARGET_AUDIO_MAINLINE_UCM_PROFILES ?= none
+$(call soong_config_set_bool,mainline_audio,disable_bluetooth,true)
+PRODUCT_COPY_FILES += \
+    $(DEVICE_PATH)/configs/audio/ucm2/MediaTek/mt6789-mt6366/mt6789-mt6366.conf:$(TARGET_COPY_OUT_VENDOR)/etc/alsa/ucm2/MediaTek/mt6789-mt6366/mt6789-mt6366.conf \
+    $(DEVICE_PATH)/configs/audio/ucm2/MediaTek/mt6789-mt6366/HiFi.conf:$(TARGET_COPY_OUT_VENDOR)/etc/alsa/ucm2/MediaTek/mt6789-mt6366/HiFi.conf \
+    $(DEVICE_PATH)/configs/audio/ucm2/MediaTek/mt6789-mt6366/VoiceCall.conf:$(TARGET_COPY_OUT_VENDOR)/etc/alsa/ucm2/MediaTek/mt6789-mt6366/VoiceCall.conf \
+    $(DEVICE_PATH)/configs/audio/ucm2/MediaTek/mt6789-mt6366/mt6789-mt6366.conf:$(TARGET_COPY_OUT_VENDOR)/etc/alsa/ucm2/conf.d/mt6789-mt6366/mt6789-mt6366.conf
 endif
 
 # Soong namespaces

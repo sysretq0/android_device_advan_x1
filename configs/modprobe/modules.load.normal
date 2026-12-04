@@ -1,4 +1,12 @@
 # Post-fs vendor_dlkm modules loaded in dependency order.
-# Current stage: Stage 2 (minimal bringup). Higher subsystems added one stage at a time.
+# Note: vendor_modprobe parses modules.dep from /vendor_dlkm/lib/modules;
+# list explicit dependency order as defense-in-depth.
 zsmalloc.ko
 zram.ko
+# Stage 6e: MediaTek MT6789 CONNSYS Wi-Fi & Bluetooth HCI
+btif_drv.ko
+connadp.ko
+wmt_drv.ko
+wmt_chrdev_wifi.ko
+wlan_drv_gen4m_6789.ko
+hci_mtk_stp.ko

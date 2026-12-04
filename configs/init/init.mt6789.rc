@@ -21,8 +21,12 @@ on post-fs
     mkdir /metadata/tee 0770 system system
     restorecon_recursive /metadata/tee
     start vendor.tee-supplicant
+    mkdir /mnt/vendor/ccci_fs 0755 root system
+    start vendor.ccci-fsd
+    start vendor.mtk-wmt-init
 
 on post-fs-data
+    mkdir /data/vendor/mainline_audio 0770 audioserver audio
     setprop vold.post_fs_data_done 1
 
 on property:sys.boot_completed=1
@@ -31,4 +35,17 @@ on property:sys.boot_completed=1
 service vendor.tee-supplicant /vendor/bin/tee-supplicant -l /vendor/lib/optee_armtz
     user system
     group system
+    disabled
+
+service vendor.ccci-fsd /vendor/bin/ccci-fsd-launch.sh
+    class main
+    user root
+    group root system radio
+    disabled
+
+service vendor.mtk-wmt-init /vendor/bin/mtk-wmt-init
+    class main
+    user root
+    group root system wifi bluetooth
+    oneshot
     disabled

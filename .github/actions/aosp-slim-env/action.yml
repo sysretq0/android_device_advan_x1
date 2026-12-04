@@ -233,6 +233,7 @@ runs:
         if [ "${{ inputs.with_vendor_hals }}" = "true" ]; then
           patch -p1 -d "$GITHUB_WORKSPACE/los/hardware/interfaces" < "$PATCHES/health-loop-properties-include.patch"
           patch -p1 -d "$GITHUB_WORKSPACE/los/hardware/interfaces" < "$PATCHES/hardware-interfaces-audio-aidl-minimal.patch"
+          patch -p1 -d "$GITHUB_WORKSPACE/los/hardware/mainline/common" < "$PATCHES/hardware-mainline-audio-slim.patch"
           patch -p1 -d "$GITHUB_WORKSPACE/los/external/tinyalsa_new" < "$PATCHES/tinyalsa-new-no-ubsan-diag.patch"
           patch -p1 -d "$GITHUB_WORKSPACE/los/build/make" < "$PATCHES/build-make-no-audiopreprocessing.patch"
         fi

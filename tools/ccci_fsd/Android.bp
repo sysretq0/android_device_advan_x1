@@ -1,0 +1,17 @@
+// SPDX-License-Identifier: Apache-2.0
+
+package {
+    default_applicable_licenses: ["Android-Apache-2.0"],
+}
+
+cc_binary {
+    name: "ccci_fsd",
+    vendor: true,
+    srcs: ["ccci_fsd.c"],
+    cflags: [
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+        "-Wno-gnu-zero-variadic-macro-arguments",
+    ],
+}
