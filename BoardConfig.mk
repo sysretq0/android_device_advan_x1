@@ -61,20 +61,35 @@ TARGET_CPU_VARIANT := cortex-a55
 BOARD_AVB_ENABLE := true
 BOARD_AVB_ALGORITHM := SHA256_RSA2048
 BOARD_AVB_KEY_PATH := external/avb/test/data/testkey_rsa2048.pem
+# Rollback index locations: every chained partition needs one, and
+# each must be a unique int, or Soong fsgen fails at bootstrap with
+# "Rollback index location must be an int, got \"\"" (that was the
+# CI failure on bf5d05f, which set the rollback indexes but no
+# locations). Allocation follows the Pixel/Cuttlefish pattern in
+# build/soong/fsgen/vbmeta_partitions.go and build/make/core/Makefile
+# (_check-and-set-avb-chain-args requires the location to be defined):
+#   1 = vbmeta_system, 2 = boot, 3 = vbmeta_vendor.
+# vendor_boot is a fourth chained partition here (its key path is set
+# below, so Make/Soong chain it into top-level vbmeta), and this
+# device has no init_boot, so 4 is the next free location for it.
 BOARD_AVB_BOOT_KEY_PATH := external/avb/test/data/testkey_rsa2048.pem
 BOARD_AVB_BOOT_ALGORITHM := SHA256_RSA2048
 BOARD_AVB_BOOT_ROLLBACK_INDEX := $(PLATFORM_SECURITY_PATCH_TIMESTAMP)
+BOARD_AVB_BOOT_ROLLBACK_INDEX_LOCATION := 2
 BOARD_AVB_VENDOR_BOOT_KEY_PATH := external/avb/test/data/testkey_rsa2048.pem
 BOARD_AVB_VENDOR_BOOT_ALGORITHM := SHA256_RSA2048
 BOARD_AVB_VENDOR_BOOT_ROLLBACK_INDEX := $(PLATFORM_SECURITY_PATCH_TIMESTAMP)
+BOARD_AVB_VENDOR_BOOT_ROLLBACK_INDEX_LOCATION := 4
 BOARD_AVB_VBMETA_SYSTEM := system system_ext product
 BOARD_AVB_VBMETA_SYSTEM_KEY_PATH := external/avb/test/data/testkey_rsa2048.pem
 BOARD_AVB_VBMETA_SYSTEM_ALGORITHM := SHA256_RSA2048
 BOARD_AVB_VBMETA_SYSTEM_ROLLBACK_INDEX := $(PLATFORM_SECURITY_PATCH_TIMESTAMP)
+BOARD_AVB_VBMETA_SYSTEM_ROLLBACK_INDEX_LOCATION := 1
 BOARD_AVB_VBMETA_VENDOR := vendor vendor_dlkm odm_dlkm
 BOARD_AVB_VBMETA_VENDOR_KEY_PATH := external/avb/test/data/testkey_rsa2048.pem
 BOARD_AVB_VBMETA_VENDOR_ALGORITHM := SHA256_RSA2048
 BOARD_AVB_VBMETA_VENDOR_ROLLBACK_INDEX := $(PLATFORM_SECURITY_PATCH_TIMESTAMP)
+BOARD_AVB_VBMETA_VENDOR_ROLLBACK_INDEX_LOCATION := 3
 
 # Boot Image v4 (booted by Loki v3 [advan_x1_v5 baseline] on lk_a; verified live from
 # /dev/disk/by-partlabel/boot_a and vendor_boot_a: kaddr=0x40000000,
