@@ -222,6 +222,10 @@ runs:
         patch -p1 -d "$GITHUB_WORKSPACE/los/vendor/lineage" < "$PATCHES/vendor-lineage-no-zstd.patch"
         patch -p1 -d "$GITHUB_WORKSPACE/los/system/core" < "$PATCHES/system-core-libsysutils-recovery.patch"
         patch -p1 -d "$GITHUB_WORKSPACE/los/external/optee_client" < "$PATCHES/optee-client-recovery.patch"
+        patch -p1 -d "$GITHUB_WORKSPACE/los/hardware/interfaces" < "$PATCHES/hardware-interfaces-security-recovery.patch"
+        patch -p1 -d "$GITHUB_WORKSPACE/los/system/keymaster" < "$PATCHES/system-keymaster-recovery.patch"
+        patch -p1 -d "$GITHUB_WORKSPACE/los/system/libcppbor" < "$PATCHES/system-libcppbor-recovery.patch"
+        patch -p1 -d "$GITHUB_WORKSPACE/los/system/gatekeeper" < "$PATCHES/system-gatekeeper-recovery.patch"
         patch -p1 -d "$GITHUB_WORKSPACE/los/system/unwinding" < "$PATCHES/system-unwinding-demangle.patch"
 
         if [ "${{ inputs.with_vendor_hals }}" = "true" ]; then

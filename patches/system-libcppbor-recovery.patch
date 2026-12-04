@@ -1,0 +1,10 @@
+--- a/Android.bp
++++ b/Android.bp
+@@ -45,6 +45,7 @@
+         "libcppbor_defaults",
+     ],
+     vendor_available: true,
++    recovery_available: true,
+     host_supported: true,
+     srcs: [
+         "src/cppbor.cpp",

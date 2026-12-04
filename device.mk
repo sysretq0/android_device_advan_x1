@@ -95,9 +95,14 @@ PRODUCT_PACKAGES += \
 # use the same TEE as vendor instead of lagging behind it: tee-supplicant
 # + KeyMint + Gatekeeper + libteec, started by init.recovery.mt6789.rc.
 # The .recovery variants exist because tee/keymaster and
-# tee/gatekeeper set recovery_available: true, and
-# patches/optee-client-recovery.patch adds recovery_available to
-# libteec / tee-supplicant in external/optee_client (upstream has none).
+# tee/gatekeeper set recovery_available: true, and the recovery patches
+# add recovery_available to the rest of the dependency closure
+# (upstream has none of it): patches/optee-client-recovery.patch for
+# libteec / tee-supplicant, hardware-interfaces-security-recovery.patch
+# for the keymint/rkp/secureclock/sharedsecret/gatekeeper NDK backends,
+# system-keymaster-recovery.patch for libkeymint and its support libs,
+# system-libcppbor-recovery.patch for libcppbor, and
+# system-gatekeeper-recovery.patch for libgatekeeper.
 PRODUCT_PACKAGES += \
     libteec.recovery \
     tee-supplicant.recovery \

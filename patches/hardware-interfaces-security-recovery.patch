@@ -1,0 +1,50 @@
+--- a/security/keymint/aidl/Android.bp
++++ b/security/keymint/aidl/Android.bp
+@@ -10,6 +10,7 @@
+ aidl_interface {
+     name: "android.hardware.security.keymint",
+     vendor_available: true,
++    recovery_available: true,
+     srcs: [
+         "android/hardware/security/keymint/*.aidl",
+     ],
+--- a/security/rkp/aidl/Android.bp
++++ b/security/rkp/aidl/Android.bp
+@@ -10,6 +10,7 @@
+ aidl_interface {
+     name: "android.hardware.security.rkp",
+     vendor_available: true,
++    recovery_available: true,
+     srcs: [
+         // This HAL was originally part of keymint.
+         "android/hardware/security/keymint/*.aidl",
+--- a/security/secureclock/aidl/Android.bp
++++ b/security/secureclock/aidl/Android.bp
+@@ -10,6 +10,7 @@
+ aidl_interface {
+     name: "android.hardware.security.secureclock",
+     vendor_available: true,
++    recovery_available: true,
+     frozen: true,
+     srcs: [
+         "android/hardware/security/secureclock/*.aidl",
+--- a/security/sharedsecret/aidl/Android.bp
++++ b/security/sharedsecret/aidl/Android.bp
+@@ -10,6 +10,7 @@
+ aidl_interface {
+     name: "android.hardware.security.sharedsecret",
+     vendor_available: true,
++    recovery_available: true,
+     frozen: true,
+     srcs: [
+         "android/hardware/security/sharedsecret/*.aidl",
+--- a/gatekeeper/aidl/Android.bp
++++ b/gatekeeper/aidl/Android.bp
+@@ -10,6 +10,7 @@
+ aidl_interface {
+     name: "android.hardware.gatekeeper",
+     vendor_available: true,
++    recovery_available: true,
+     defaults: [
+         "android.hardware.security.keymint-latest-defaults",
+     ],

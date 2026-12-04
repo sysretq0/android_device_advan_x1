@@ -1,0 +1,58 @@
+--- a/Android.bp
++++ b/Android.bp
+@@ -85,6 +85,7 @@
+ 
+ cc_library {
+     name: "libkeymaster_messages",
++    recovery_available: true,
+     srcs: [
+         "android_keymaster/android_keymaster_messages.cpp",
+         "android_keymaster/android_keymaster_utils.cpp",
+@@ -115,6 +116,7 @@
+ // the function-based keymaster HAL API to the message-based AndroidKeymaster API.
+ cc_library {
+     name: "libkeymaster_portable",
++    recovery_available: true,
+     srcs: [
+         "android_keymaster/android_keymaster.cpp",
+         "android_keymaster/android_keymaster_messages.cpp",
+@@ -225,6 +227,7 @@
+ 
+ cc_library {
+     name: "libsoft_attestation_cert",
++    recovery_available: true,
+     srcs: [
+         "contexts/soft_attestation_cert.cpp",
+     ],
+@@ -239,6 +242,7 @@
+ 
+ cc_library {
+     name: "libpuresoftkeymasterdevice",
++    recovery_available: true,
+     srcs: [
+         "android_keymaster/keymaster_configuration.cpp",
+         "contexts/soft_attestation_context.cpp",
+@@ -387,6 +391,7 @@
+ cc_library {
+     name: "lib_android_keymaster_keymint_utils",
+     vendor_available: true,
++    recovery_available: true,
+     srcs: [
+         "ng/KeyMintUtils.cpp",
+     ],
+@@ -491,6 +496,7 @@
+ cc_library {
+     name: "libkeymint",
+     vendor_available: true,
++    recovery_available: true,
+     shared_libs: [
+         "lib_android_keymaster_keymint_utils",
+     ],
+@@ -610,6 +616,7 @@
+ cc_library {
+     name: "libcppcose_rkp",
+     vendor_available: true,
++    recovery_available: true,
+     host_supported: true,
+     srcs: [
+         "cppcose/cppcose.cpp",

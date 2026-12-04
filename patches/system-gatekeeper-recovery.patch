@@ -1,0 +1,10 @@
+--- a/Android.bp
++++ b/Android.bp
+@@ -21,6 +21,7 @@
+ cc_library_shared {
+     name: "libgatekeeper",
+     vendor_available: true,
++    recovery_available: true,
+     host_supported: true,
+     srcs: [
+         "gatekeeper_messages.cpp",

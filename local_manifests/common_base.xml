@@ -174,6 +174,11 @@
   <project path="frameworks/native" name="platform/frameworks/native" remote="aosp" />
   <project path="frameworks/base" name="LineageOS/android_frameworks_base" remote="lineage" />
   <project path="system/keymaster" name="platform/system/keymaster" remote="aosp" />
+  <!-- TEE recovery closure: gatekeeper + libcppbor are required by the
+       .recovery KeyMint/Gatekeeper services in every tree, including the
+       recovery workflow (with_vendor_hals=false), so they live here. -->
+  <project path="system/gatekeeper" name="platform/system/gatekeeper" remote="aosp" />
+  <project path="system/libcppbor" name="platform/system/libcppbor" remote="aosp" />
   <!-- cuttlefish soong_namespace imports frameworks/av audiopolicy namespaces -->
   <project path="frameworks/av" name="LineageOS/android_frameworks_av" remote="lineage" />
   <project path="toolchain/pgo-profiles" name="toolchain/pgo-profiles" remote="aosp" />
