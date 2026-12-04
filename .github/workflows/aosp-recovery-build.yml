@@ -49,7 +49,7 @@ jobs:
           with_vendor_hals: 'false'
           storage_mode: ${{ inputs.storage_mode }}
           kernel_tarball_url: ${{ inputs.kernel_tarball_url }}
-          use_ccache: ${{ inputs.use_ccache }}
+          use_ccache: ${{ github.event_name != 'workflow_dispatch' || inputs.use_ccache != false }}
           ccache_key_id: recovery
 
       - name: Build LineageOS 24 / AOSP Recovery (bootimage + vendorbootimage)
@@ -62,7 +62,7 @@ jobs:
           "$GITHUB_WORKSPACE/scripts/ci/build-soong.sh" ${{ inputs.targets }}
 
       - name: Save ccache
-        if: ${{ (steps.compile-recovery.outcome == 'success' || steps.compile-recovery.outcome == 'failure') && inputs.use_ccache == true && steps.setup-env.outputs.ccache-hit != 'true' }}
+        if: ${{ (steps.compile-recovery.outcome == 'success' || steps.compile-recovery.outcome == 'failure') && (github.event_name != 'workflow_dispatch' || inputs.use_ccache == true) && steps.setup-env.outputs.ccache-hit != 'true' }}
         uses: actions/cache/save@v6
         with:
           path: ~/.cache/ccache

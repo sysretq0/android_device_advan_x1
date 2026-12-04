@@ -136,7 +136,7 @@ jobs:
           with_vendor_hals: 'true'
           storage_mode: ${{ inputs.storage_mode }}
           kernel_tarball_url: ${{ inputs.kernel_tarball_url }}
-          use_ccache: ${{ inputs.use_ccache }}
+          use_ccache: ${{ github.event_name != 'workflow_dispatch' || inputs.use_ccache != false }}
           ccache_key_id: subsys-${{ matrix.id }}
 
       - name: Build subsystem (${{ matrix.id }})
@@ -173,7 +173,7 @@ jobs:
           "$GITHUB_WORKSPACE/scripts/ci/build-soong.sh" ${{ matrix.targets }}
 
       - name: Save subsystem ccache
-        if: ${{ (steps.compile.outcome == 'success' || steps.compile.outcome == 'failure') && inputs.use_ccache == true && steps.setup-env.outputs.ccache-hit != 'true' }}
+        if: ${{ (steps.compile.outcome == 'success' || steps.compile.outcome == 'failure') && (github.event_name != 'workflow_dispatch' || inputs.use_ccache == true) && steps.setup-env.outputs.ccache-hit != 'true' }}
         uses: actions/cache/save@v6
         with:
           path: ~/.cache/ccache

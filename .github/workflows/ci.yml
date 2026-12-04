@@ -111,7 +111,7 @@ jobs:
           with_vendor_hals: 'true'
           storage_mode: ${{ inputs.storage_mode || 'twin' }}
           kernel_tarball_url: ${{ inputs.kernel_tarball_url }}
-          use_ccache: ${{ inputs.use_ccache != false }}
+          use_ccache: ${{ github.event_name != 'workflow_dispatch' || inputs.use_ccache != false }}
           ccache_key_id: bringup-complete
 
       - name: Build complete Soong targets (boot + vendor_boot + vendor + vendor_dlkm)
@@ -151,7 +151,7 @@ jobs:
           "$GITHUB_WORKSPACE/scripts/ci/build-soong.sh" ${{ inputs.targets || 'bootimage vendorbootimage vendorimage vendor_dlkmimage' }}
 
       - name: Save ccache
-        if: ${{ (steps.compile-complete.outcome == 'success' || steps.compile-complete.outcome == 'failure') && inputs.use_ccache != false && steps.setup-env.outputs.ccache-hit != 'true' }}
+        if: ${{ (steps.compile-complete.outcome == 'success' || steps.compile-complete.outcome == 'failure') && (github.event_name != 'workflow_dispatch' || inputs.use_ccache != false) && steps.setup-env.outputs.ccache-hit != 'true' }}
         uses: actions/cache/save@v6
         with:
           path: ~/.cache/ccache
