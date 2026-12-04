@@ -48,7 +48,6 @@ def check_required_files() -> None:
         "sepolicy/vendor/file_contexts",
         "scripts/fetch-kernel.sh",
         "scripts/extract-firmware.sh",
-        "scripts/build-bringup-images.py",
     ]
     for rel in required:
         if not (ROOT / rel).is_file():
@@ -57,6 +56,16 @@ def check_required_files() -> None:
     if (ROOT / "CLAUDE.md").is_file():
         if (ROOT / "CLAUDE.md").read_text().strip() != "@AGENTS.md":
             err("CLAUDE.md must contain only '@AGENTS.md' per AGENTS_FOR_BRINGUP.md")
+
+    # The minimal image packer is gone on purpose: CI must delegate
+    # image construction to the complete Soong build (bootimage
+    # vendorbootimage vendorimage vendor_dlkmimage, see
+    # .github/workflows/ci.yml), not pack minimal boot/vendor images.
+    if (ROOT / "scripts/build-bringup-images.py").is_file():
+        err("scripts/build-bringup-images.py must not exist; CI builds the complete Soong image set, not minimal packed images")
+    ci_yml = ROOT / ".github/workflows/ci.yml"
+    if ci_yml.is_file() and "python3 scripts/build-bringup-images.py" in ci_yml.read_text():
+        err(".github/workflows/ci.yml must not invoke build-bringup-images.py; use the complete Soong build instead")
 
 
 def check_board_and_device_mk() -> None:

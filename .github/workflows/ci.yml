@@ -1,4 +1,4 @@
-name: CI Bringup (Lint & Vendor/Boot Images)
+name: CI Bringup (Lint & Complete Boot/Vendor Images)
 
 on:
   push:
@@ -19,6 +19,15 @@ on:
         options:
           - twin
           - pristine
+      targets:
+        description: 'Soong targets to build (complete set)'
+        required: false
+        default: 'bootimage vendorbootimage vendorimage vendor_dlkmimage'
+      use_ccache:
+        description: 'Enable aggressive ccache compiler cache'
+        required: false
+        type: boolean
+        default: true
 
 concurrency:
   group: device-bringup-${{ github.ref }}
@@ -69,61 +78,166 @@ jobs:
                   print(f"OK {resp.status}: {proj.attrib['path']} <- {url}")
           PY
 
-  build-bringup-vendor:
+  # Complete images, not the old minimal packer.
+  #
+  # The previous build-bringup-vendor job packed a minimal image set with
+  # scripts/build-bringup-images.py: an empty boot ramdisk, a vendor
+  # ramdisk containing only fstab + modules.load.basic, a 32 MiB vendor.img
+  # and a 16 MiB vendor_dlkm.img holding only the prebuilt *.ko files.
+  # Recovery booted from that set, but it was not the real recovery:
+  # no recovery binaries, no HALs, no Soong-built vendor_dlkm.
+  #
+  # This job delegates image construction to the same complete Soong
+  # build used by aosp-recovery-build.yml (bootimage vendorbootimage,
+  # full recovery ramdisk) and aosp-vendor-oss-build.yml (vendorimage
+  # vendor_dlkmimage, full HALs), in a single slim-env run:
+  #   bootimage vendorbootimage vendorimage vendor_dlkmimage
+  # It verifies all four images exist and that the vendor_boot ramdisk
+  # actually contains the recovery binaries, instead of packing
+  # minimal images that merely pass a header check.
+  build-complete-images:
     needs: lint
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 300
     steps:
       - name: Checkout device tree
         uses: actions/checkout@v6
 
-      - name: Checkout vendor firmware tree
-        uses: actions/checkout@v6
+      - name: Setup common AOSP slim build environment
+        id: setup-env
+        uses: ./.github/actions/aosp-slim-env
         with:
-          repository: sysretq0/android_vendor_advan_x1
-          path: vendor-fw
+          fastfree_target_gb: '50'
+          with_vendor_hals: 'true'
+          storage_mode: ${{ inputs.storage_mode || 'twin' }}
+          kernel_tarball_url: ${{ inputs.kernel_tarball_url }}
+          use_ccache: ${{ inputs.use_ccache != false }}
+          ccache_key_id: bringup-complete
 
-      - name: Install image build tools (cpio, lz4, e2fsprogs)
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends cpio lz4 e2fsprogs
-
-      - name: Fetch AOSP mkbootimg tools
-        run: |
-          git clone --depth 1 https://android.googlesource.com/platform/system/tools/mkbootimg /tmp/mkbootimg
-
-      - name: Fetch latest Stage kernel bundle (ci-bringup)
+      - name: Build complete Soong targets (boot + vendor_boot + vendor + vendor_dlkm)
+        id: compile-complete
+        timeout-minutes: 180
         env:
-          KERNEL_RELEASE_URL: ${{ inputs.kernel_tarball_url }}
+          STORAGE_MODE: ${{ inputs.storage_mode || 'twin' }}
+          TARGET_GRAPHICS: mesa
+          TARGET_GRAPHICS_EGL: mesa
+          TARGET_GRAPHICS_VULKAN: none
+          TARGET_MESA_ENABLE_SOFTWARE_RENDERER: 'false'
+          BOARD_MESA3D_GALLIUM_DRIVERS: 'panfrost softpipe'
+          TARGET_GRAPHICS_ALLOCATOR_HAL: minigbm-upstream
+          TARGET_MINIGBM_UPSTREAM_INSIDE_APEX: 'false'
+          TARGET_GRAPHICS_COMPOSER_HAL: drm_hwcomposer
+          TARGET_HEALTH_HAL: default-aidl
+          TARGET_LIGHT_HAL: lineage
+          TARGET_LIGHT_HAL_SCAN_FOR_BACKLIGHT_DEVICES: 'true'
+          TARGET_POWER_HAL: default-aidl
+          TARGET_MEMTRACK_HAL: default-aidl
+          TARGET_VIBRATOR_HAL: mainline
+          TARGET_USB_HAL: lineage-basic
+          TARGET_USB_GADGET_HAL: mainline
+          TARGET_USB_INIT_SCRIPT: mainline
+          TARGET_SENSORS_HAL: mainline
+          TARGET_SENSORS_HAL_MAINLINE_VIRTUAL_BACKEND: 'false'
+          TARGET_AUDIO_HAL: mainline
+          TARGET_AUDIO_MAINLINE_UCM_PROFILES: none
+          TARGET_AUDIO_EFFECT_HAL: legacy
+          TARGET_AUDIO_POLICY: none
+          TARGET_BLUETOOTH_HAL: none
+          TARGET_CAMERA_PROVIDER_HAL: none
+          TARGET_HOSTAPD_AND_WPA_SUPPLICANT_FORM: none
+          TARGET_ENABLE_FBKEYBOARD: 'false'
+          TARGET_SUPPORTS_HARDWARE_BACKED_SECURITY: 'true'
         run: |
-          if [ -z "${KERNEL_RELEASE_URL:-}" ]; then
-            unset KERNEL_RELEASE_URL
-          fi
-          ./scripts/fetch-kernel.sh
+          "$GITHUB_WORKSPACE/scripts/ci/build-soong.sh" ${{ inputs.targets || 'bootimage vendorbootimage vendorimage vendor_dlkmimage' }}
 
-      - name: Build & verify boot.img, vendor_boot.img, vendor.img, vendor_dlkm.img
+      - name: Save ccache
+        if: ${{ (steps.compile-complete.outcome == 'success' || steps.compile-complete.outcome == 'failure') && inputs.use_ccache != false && steps.setup-env.outputs.ccache-hit != 'true' }}
+        uses: actions/cache/save@v6
+        with:
+          path: ~/.cache/ccache
+          key: ccache-los24-bringup-complete-${{ runner.os }}-${{ github.ref_name }}-${{ github.sha }}
+
+      - name: Verify & package complete boot / vendor_boot / vendor / vendor_dlkm images
         run: |
-          STORAGE_FLAG="--twin-storage"
-          if [ "${{ inputs.storage_mode }}" = "pristine" ]; then
-            STORAGE_FLAG="--pristine-storage"
+          OUT="$GITHUB_WORKSPACE/los/out/target/product/x1_mainline"
+          PKG="$GITHUB_WORKSPACE/out"
+          mkdir -p "$PKG"
+          ls -lh "$OUT"/*.img || true
+          # All four images must come from the Soong build. A missing
+          # vendor_dlkm.img (or vendor.img) is a failure, not something
+          # to paper over with a minimal packed image.
+          for img in boot.img vendor_boot.img vendor.img vendor_dlkm.img; do
+            test -f "$OUT/$img" || { echo "FATAL: missing Soong-built $img in $OUT"; exit 1; }
+            cp -f "$OUT/$img" "$PKG/"
+          done
+          # vendor_boot.img: same recovery-ramdisk verification as
+          # aosp-recovery-build.yml — the recovery binaries and fstab
+          # must actually be in the vendor ramdisk.
+          python3 - "$PKG/vendor_boot.img" <<'PY'
+          import struct, subprocess, sys
+          data = open(sys.argv[1], "rb").read()
+          assert data[:8] == b"VNDRBOOT", f"Bad magic: {data[:8]!r}"
+          vhver, page_sz, _, _, vrsize = struct.unpack_from("<IIIII", data, 8)
+          print(f"vendor_boot.img: hdr_v{vhver} page_size={page_sz} vendor_ramdisk_size={vrsize} B")
+          assert vrsize > 1048576, f"vendor_ramdisk too small ({vrsize} B) — recovery rootfs missing!"
+          hdr_pages = ((2128 + page_sz - 1) // page_sz) * page_sz
+          rd = data[hdr_pages:hdr_pages + vrsize]
+          p = subprocess.run(["sh", "-c", "lz4 -dc | cpio -t 2>/dev/null"], input=rd, capture_output=True, check=True)
+          entries = set(p.stdout.decode(errors="replace").splitlines())
+          print(f"vendor_ramdisk cpio entries: {len(entries)}")
+          for req in (
+              "system/bin/recovery",
+              "system/bin/recovery_udc_init",
+              "system/bin/make_f2fs",
+              "system/bin/fsck.f2fs",
+              "system/bin/sh",
+              "system/bin/toybox",
+              "first_stage_ramdisk/system/etc/fstab.mt6789",
+          ):
+              assert any(e.endswith(req) for e in entries), f"Missing required entry in vendor_ramdisk: {req}"
+          print("vendor_ramdisk content verification: OK")
+          PY
+          # vendor.img: spot-check that the complete HAL set landed,
+          # not a minimal 32 MiB image with only init rc / fstab.
+          RAW_IMG="$RUNNER_TEMP/vendor.raw.img"
+          if file "$PKG/vendor.img" | grep -qi "Android sparse"; then
+            simg2img "$PKG/vendor.img" "$RAW_IMG"
+          else
+            cp -f "$PKG/vendor.img" "$RAW_IMG"
           fi
-          python3 scripts/build-bringup-images.py \
-            --device-dir "$GITHUB_WORKSPACE" \
-            --kernel-dir "$GITHUB_WORKSPACE/prebuilt-kernel" \
-            --vendor-fw-dir "$GITHUB_WORKSPACE/vendor-fw" \
-            --mkbootimg /tmp/mkbootimg/mkbootimg.py \
-            --out-dir "$GITHUB_WORKSPACE/out" \
-            "$STORAGE_FLAG"
+          for p in \
+            lib64/egl/libEGL_mesa.so \
+            bin/hw/android.hardware.security.keymint-service.optee \
+            bin/hw/android.hardware.gatekeeper-service.optee \
+            lib64/libteec.so \
+            bin/tee-supplicant; do
+            debugfs -R "stat $p" "$RAW_IMG" 2>&1 | grep -q "Inode:" \
+              || { echo "FATAL: missing $p in vendor.img"; exit 1; }
+          done
+          echo "vendor.img HAL spot-check: OK"
+          rm -f "$RAW_IMG"
+          # vendor_dlkm.img: must be a real Soong-built image with a
+          # modules.load, not an empty ext4 shell.
+          DLKM_RAW="$RUNNER_TEMP/vendor_dlkm.raw.img"
+          if file "$PKG/vendor_dlkm.img" | grep -qi "Android sparse"; then
+            simg2img "$PKG/vendor_dlkm.img" "$DLKM_RAW"
+          else
+            cp -f "$PKG/vendor_dlkm.img" "$DLKM_RAW"
+          fi
+          debugfs -R "stat lib/modules/modules.load" "$DLKM_RAW" 2>&1 | grep -q "Inode:" \
+            || { echo "FATAL: missing lib/modules/modules.load in vendor_dlkm.img"; exit 1; }
+          echo "vendor_dlkm.img modules.load check: OK"
+          rm -f "$DLKM_RAW"
+          cd "$PKG"
+          sha256sum *.img > sha256sums.txt
+          cat sha256sums.txt
+          XZ_OPT="-6 -T0" tar -cJf "$GITHUB_WORKSPACE/advan-x1-complete-images.tar.xz" *.img sha256sums.txt
+          ls -lh "$GITHUB_WORKSPACE/advan-x1-complete-images.tar.xz"
 
-          cd "$GITHUB_WORKSPACE/out"
-          XZ_OPT="-9e -T0" tar -cJf "$GITHUB_WORKSPACE/advan-x1-bringup-images.tar.xz" \
-            boot.img vendor_boot.img vendor.img vendor_dlkm.img sha256sums.txt
-          ls -lh "$GITHUB_WORKSPACE/advan-x1-bringup-images.tar.xz"
-
-      - name: Upload bringup boot & vendor images
+      - name: Upload complete boot & vendor images
         uses: actions/upload-artifact@v6
         with:
-          name: advan-x1-bringup-images
-          path: advan-x1-bringup-images.tar.xz
+          name: advan-x1-complete-images
+          path: advan-x1-complete-images.tar.xz
           if-no-files-found: error
           retention-days: 7

@@ -53,11 +53,18 @@ Device-specific patch queue and per-stage roadmap:
 
 ## Build
 
-### Early-stage CI images (kernel + vendor + boot + vendor_boot)
+### Complete CI images (kernel + vendor + boot + vendor_boot)
 
 GitHub Actions (`.github/workflows/ci.yml`) fetches the rolling `ci-bringup`
-kernel from `sysretq0/advan-x1-android-mainline`, validates the tree, and builds
-Stage 2+ `boot.img`, `vendor_boot.img`, `vendor.img`, and `vendor_dlkm.img`.
+kernel from `sysretq0/advan-x1-android-mainline`, validates the tree, and
+builds the complete Soong image set — `bootimage vendorbootimage
+vendorimage vendor_dlkmimage` — via the same slim AOSP environment used
+by `aosp-recovery-build.yml` and `aosp-vendor-oss-build.yml`. It does
+not pack minimal images: the vendor_boot ramdisk is verified to contain
+the recovery binaries and fstab, and vendor.img is spot-checked for the
+HALs. The old minimal packer (`scripts/build-bringup-images.py`,
+empty boot ramdisk, fstab-only vendor ramdisk, 32 MiB vendor.img /
+16 MiB vendor_dlkm.img) was removed.
 
 ### Full LineageOS 24 / AOSP 17 tree build
 
@@ -71,4 +78,4 @@ Stage 2+ `boot.img`, `vendor_boot.img`, `vendor.img`, and `vendor_dlkm.img`.
 
 - [ ] `python3 scripts/lint_tree.py` passes
 - [ ] `shellcheck scripts/*.sh` passes
-- [ ] GitHub Actions `CI Bringup (Lint & Vendor/Boot Images)` produces valid v4 `boot.img`, `vendor_boot.img`, `vendor.img`, and `vendor_dlkm.img`
+- [ ] GitHub Actions `CI Bringup (Lint & Complete Boot/Vendor Images)` produces Soong-built `boot.img`, `vendor_boot.img`, `vendor.img`, and `vendor_dlkm.img`, with the recovery ramdisk verified
