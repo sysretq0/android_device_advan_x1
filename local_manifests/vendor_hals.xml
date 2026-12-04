@@ -36,6 +36,7 @@
   <project path="hardware/lineage/interfaces" name="LineageOS/android_hardware_lineage_interfaces" remote="lineage" />
   <project path="hardware/google/interfaces" name="LineageOS/android_hardware_google_interfaces" remote="lineage" />
   <project path="hardware/google/pixel" name="LineageOS/android_hardware_google_pixel" remote="lineage" />
+  <project path="hardware/linaro/libpm" name="LineageOS/android_hardware_linaro_libpm" remote="lineage" />
   <project path="external/mainline-hw-deps/alsa-lib" name="android_external_alsa-lib" remote="Mainline" revision="lineage-24.0" />
   <project path="external/mainline-hw-deps/alsa-ucm-conf" name="android_external_alsa-ucm-conf" remote="Mainline" revision="lineage-24.0" />
 </manifest>

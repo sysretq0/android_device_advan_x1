@@ -21,6 +21,16 @@ TARGET_KERNEL_MIXED_MODE ?= false
 # Hardware-backed security (OSS OP-TEE KeyMint V4 + Gatekeeper V1)
 TARGET_SUPPORTS_HARDWARE_BACKED_SECURITY := true
 
+# HALs from device/mainline/common optional/ (defined here, before the
+# common BoardConfig include, so the common board.mk/product.mk pick
+# them up):
+# - Boot control: default (BCB backend). Loki handles A/B slots the
+#   same way as the Android Bootloader Control Block, so the default
+#   BCB-backed HAL applies (android.hardware.boot-service.default_recovery).
+# - Thermal: linaro-libpm (android.hardware.thermal-service.linaro-generic).
+TARGET_BOOT_HAL := default
+TARGET_THERMAL_HAL := linaro-libpm
+
 # Inherit from mainline/common
 include device/mainline/common/BoardConfigMainlineCommon.mk
 
