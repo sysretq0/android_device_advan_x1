@@ -45,9 +45,10 @@ TARGET_ARCH_VARIANT := armv8-2a-dotprod
 TARGET_CPU_ABI := arm64-v8a
 TARGET_CPU_VARIANT := cortex-a55
 
-# AVB (unlocked bootloader bringup; flags=3 disables verification)
+# AVB (dm-verity enforcing with AOSP testkey_rsa2048; re-sealed per-slot by avb-reseal.py)
 BOARD_AVB_ENABLE := true
-BOARD_AVB_MAKE_VBMETA_IMAGE_ARGS += --flags 3
+BOARD_AVB_ALGORITHM := SHA256_RSA2048
+BOARD_AVB_KEY_PATH := external/avb/test/data/testkey_rsa2048.pem
 
 # Boot Image v4 (booted by Loki v3 [advan_x1_v5 baseline] on lk_a; verified live from
 # /dev/disk/by-partlabel/boot_a and vendor_boot_a: kaddr=0x40000000,

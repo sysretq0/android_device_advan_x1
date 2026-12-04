@@ -152,7 +152,8 @@ jobs:
             lib64/libgallium_dri.so \
             lib64/hw/mapper.minigbm_upstream.so \
             apex/com.android.hardware.graphics.composer.drm_hwcomposer_upstream.apex \
-            apex/com.android.hardware.audio.apex \
+            apex/com.android.hardware.audio.mainline.apex \
+            etc/alsa/ucm2/MediaTek/mt6789-mt6366/mt6789-mt6366.conf \
             apex/com.android.hardware.power.apex \
             apex/com.android.hardware.memtrack.apex \
             apex/com.android.hardware.vibrator.mainline.apex \

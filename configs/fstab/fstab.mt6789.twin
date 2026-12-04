@@ -1,13 +1,19 @@
 # Advan X1 (MT6789) mainline Android fstab — Stage 1-3 bringup (isolated twinmeta + twindata on slot _a)
 #<src>                                  <mnt_point>   <type>  <mnt_flags and options>                                                                                                   <fs_mgr_flags>
 
-# Dynamic logical partitions inside super (A/B)
-system                                  /system       ext4    ro,noatime                                                                                                                wait,slotselect,logical,first_stage_mount
-system_ext                              /system_ext   ext4    ro,noatime                                                                                                                wait,slotselect,logical,first_stage_mount
-product                                 /product      ext4    ro,noatime                                                                                                                wait,slotselect,logical,first_stage_mount
-vendor                                  /vendor       ext4    ro,noatime                                                                                                                wait,slotselect,logical,first_stage_mount
-vendor_dlkm                             /vendor_dlkm  ext4    ro,noatime                                                                                                                wait,slotselect,logical,first_stage_mount
-odm_dlkm                                /odm_dlkm     ext4    ro,noatime                                                                                                                wait,slotselect,logical,first_stage_mount
+# Dynamic logical partitions inside super (A/B, dm-verity enforcing via vbmeta chains)
+system                                  /system       ext4    ro,noatime                                                                                                                wait,slotselect,logical,first_stage_mount,avb=vbmeta_system
+system_ext                              /system_ext   ext4    ro,noatime                                                                                                                wait,slotselect,logical,first_stage_mount,avb=vbmeta
+product                                 /product      ext4    ro,noatime                                                                                                                wait,slotselect,logical,first_stage_mount,avb=vbmeta
+vendor                                  /vendor       ext4    ro,noatime                                                                                                                wait,slotselect,logical,first_stage_mount,avb=vbmeta_vendor
+vendor_dlkm                             /vendor_dlkm  ext4    ro,noatime                                                                                                                wait,slotselect,logical,first_stage_mount,avb=vbmeta
+odm_dlkm                                /odm_dlkm     ext4    ro,noatime                                                                                                                wait,slotselect,logical,first_stage_mount,avb=vbmeta
+
+# Verified boot / AVB partitions (ensures first_stage_init waits for symlinks before chain check)
+/dev/block/by-name/boot                 /boot         emmc    defaults                                                                                                                  first_stage_mount,nofail,slotselect
+/dev/block/by-name/vbmeta               /vbmeta       emmc    defaults                                                                                                                  first_stage_mount,nofail,slotselect
+/dev/block/by-name/vbmeta_system        /vbmeta_system emmc   defaults                                                                                                                  first_stage_mount,nofail,slotselect
+/dev/block/by-name/vbmeta_vendor        /vbmeta_vendor emmc   defaults                                                                                                                  first_stage_mount,nofail,slotselect
 
 # Isolated Metadata & Userdata (leaves stock slot _b metadata/userdata untouched)
 /dev/block/by-name/twinmeta             /metadata     ext4    noatime,nosuid,nodev,discard                                                                                              wait,check,formattable,first_stage_mount
