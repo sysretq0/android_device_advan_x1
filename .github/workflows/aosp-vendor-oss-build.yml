@@ -99,7 +99,7 @@ jobs:
           TARGET_SENSORS_HAL_MAINLINE_VIRTUAL_BACKEND: 'false'
           TARGET_AUDIO_HAL: mainline
           TARGET_AUDIO_MAINLINE_UCM_PROFILES: none
-          TARGET_AUDIO_EFFECT_HAL: ''
+          TARGET_AUDIO_EFFECT_HAL: legacy
           TARGET_AUDIO_POLICY: none
           TARGET_BLUETOOTH_HAL: none
           TARGET_CAMERA_PROVIDER_HAL: none
@@ -153,6 +153,8 @@ jobs:
             lib64/hw/mapper.minigbm_upstream.so \
             apex/com.android.hardware.graphics.composer.drm_hwcomposer_upstream.apex \
             apex/com.android.hardware.audio.mainline.apex \
+            bin/hw/android.hardware.audio.effect.service-aidl.legacy \
+            etc/audio_effects.xml \
             etc/alsa/ucm2/MediaTek/mt6789-mt6366/mt6789-mt6366.conf \
             apex/com.android.hardware.power.apex \
             apex/com.android.hardware.memtrack.apex \
