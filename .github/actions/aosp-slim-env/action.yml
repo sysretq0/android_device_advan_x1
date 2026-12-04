@@ -175,8 +175,8 @@ runs:
           rm -f "$GITHUB_WORKSPACE/los/.repo/local_manifests/vendor_hals.xml"
         fi
 
-        timeout 900 repo sync -c --no-tags --no-clone-bundle -j"$(nproc)" --fail-fast || \
-          timeout 900 repo sync -c --no-tags --no-clone-bundle -j2
+        timeout 900 repo sync -c --no-tags --no-clone-bundle --force-sync -j4 || \
+          timeout 900 repo sync -c --no-tags --no-clone-bundle --force-sync -j2
         df -h
 
     - name: Setup libc++ overlay, fstab mode, compatibility patches & kernel
