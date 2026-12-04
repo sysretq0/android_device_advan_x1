@@ -7,11 +7,12 @@ USES_DEVICE_ADVAN_X1_MAINLINE := true
 
 DEVICE_PATH := device/advan/x1_mainline
 
-# Bringup mode (device/mainline/common/docs/BRINGUP_OVERVIEW.md):
-# Keep true until Stage 7 (SELinux enforcing). Sets audit=0, panic=-1,
-# permissive SELinux, boot_devices=any, root console, early_adbd,
-# swiftshader + drmfb-composer, cuttlefish health, suspend disabled.
-TARGET_INITIAL_BRINGUP := true
+# Bringup mode removed 2026-12-04 (Stage 7 start, see device.mk):
+# TARGET_INITIAL_BRINGUP is gone, so mainline/common no longer sets
+# audit=0, panic=-1, permissive SELinux, boot_devices=any, root console,
+# early_adbd, swiftshader + drmfb-composer, cuttlefish health, or
+# suspend disabled. SELinux enforcing is the goal; verify it on-device
+# (`getenforce`) — no in-tree evidence says Loki forces permissive.
 
 # Prebuilt kernel (staged from sysretq0/advan-x1-android-mainline ci-bringup)
 TARGET_PREBUILT_KERNEL ?= $(DEVICE_PATH)/prebuilt-kernel/Image.gz
@@ -139,11 +140,6 @@ BOARD_KERNEL_CMDLINE := \
 BOARD_BOOTCONFIG := \
     $(MAINLINE_COMMON_ANDROIDBOOT_PARAMS)
 
-ifeq ($(TARGET_INITIAL_BRINGUP),true)
-BOARD_BOOTCONFIG += \
-    androidboot.insecure_adb=1
-endif
-
 # Display (1080x2460 @ 480dpi)
 TARGET_SCREEN_DENSITY := 480
 
@@ -154,7 +150,7 @@ TARGET_USERIMAGES_USE_F2FS := true
 # Graphics: use minigbm-upstream "generic" platform (NOT all_arm).
 # all_arm enables ChromeOS-only -DDRV_MEDIATEK (mediatek.c), which both
 # calls out-of-tree DRM_MTK_GEM_CREATE and never calls drmDropMaster() on
-# /dev/dri/card0, blocking drmfb-composer with EACCES. Mainline mediatek-drm
+# /dev/dri/card0, blocking the composer with EACCES. Mainline mediatek-drm
 # uses standard DRM_GEM_DMA_DRIVER_OPS, handled cleanly by INIT_DUMB_DRIVER(mediatek).
 $(call soong_config_set,minigbm_upstream,platform,generic)
 

@@ -2,7 +2,7 @@
 """Static pre-compilation validator for device/advan/x1_mainline.
 
 Verifies alignment with me-cafebabe-aosp-mainline/android_device_mainline_common
-(lineage-24.0) docs, Stage 1-2 bringup discipline, live Advan X1 partition sizes
+(lineage-24.0) docs, Stage 7 post-bringup discipline, live Advan X1 partition sizes
 and boot v4 parameters, fstab integrity, and SEPolicy formatting.
 """
 
@@ -76,7 +76,6 @@ def check_board_and_device_mk() -> None:
         ("BoardConfig.mk", board, [
             "USES_DEVICE_ADVAN_X1_MAINLINE := true",
             "DEVICE_PATH := device/advan/x1_mainline",
-            "TARGET_INITIAL_BRINGUP := true",
             "include device/mainline/common/BoardConfigMainlineCommon.mk",
             "BOARD_BOOT_HEADER_VERSION := 4",
             "BOARD_KERNEL_BASE := 0x40000000",
@@ -93,7 +92,11 @@ def check_board_and_device_mk() -> None:
         ]),
         ("device.mk", dev, [
             "DEVICE_PATH := device/advan/x1_mainline",
-            "TARGET_INITIAL_BRINGUP := true",
+            "TARGET_GRAPHICS := mesa",
+            "TARGET_GRAPHICS_EGL := mesa",
+            "TARGET_GRAPHICS_VULKAN := none",
+            "TARGET_GRAPHICS_ALLOCATOR_HAL := minigbm-upstream",
+            "TARGET_GRAPHICS_COMPOSER_HAL := drm_hwcomposer",
             "$(call inherit-product, device/mainline/common/mainline_common.mk)",
             "PRODUCT_OTA_ENFORCE_VINTF_KERNEL_REQUIREMENTS := false",
             "modules.load.basic",
@@ -104,16 +107,15 @@ def check_board_and_device_mk() -> None:
             if needle not in text:
                 err(f"{label} missing expected line/token: {needle}")
 
-    # Verify TARGET_INITIAL_BRINGUP is set BEFORE BoardConfigMainlineCommon.mk include
-    idx_bringup = board.find("TARGET_INITIAL_BRINGUP")
-    idx_inc = board.find("include device/mainline/common/BoardConfigMainlineCommon.mk")
-    if idx_bringup < 0 or idx_inc < 0 or idx_bringup > idx_inc:
-        err("BoardConfig.mk must set TARGET_INITIAL_BRINGUP before including BoardConfigMainlineCommon.mk")
-
-    # Verify no premature Stage 5-8 overrides while TARGET_INITIAL_BRINGUP is true
-    for forbidden in ("TARGET_GRAPHICS ?=", "TARGET_GRAPHICS :=", "TARGET_SUPPORTS_SUSPEND ?=", "BOARD_MESA3D_"):
-        if forbidden in dev or forbidden in board:
-            err(f"Premature post-bringup override present while TARGET_INITIAL_BRINGUP is active: {forbidden}")
+    # TARGET_INITIAL_BRINGUP was removed 2026-12-04 (Stage 7 start): it must
+    # not be assigned again, and the graphics stack must stay explicit in
+    # device.mk so a local build matches CI (previously env overrides).
+    # (Comments may mention the flag's name; only an assignment is an error.)
+    for label, text in [("BoardConfig.mk", board), ("device.mk", dev)]:
+        if re.search(r"^\s*TARGET_INITIAL_BRINGUP\s*[?:]?=", text, re.M):
+            err(f"{label} must not set TARGET_INITIAL_BRINGUP; bringup mode was removed (Stage 7)")
+    if "androidboot.insecure_adb=1" in board:
+        err("BoardConfig.mk must not add androidboot.insecure_adb=1; it was a bringup-only bootconfig entry")
 
 
 def check_fstabs() -> None:
@@ -186,7 +188,7 @@ def main() -> int:
     if ERRORS:
         print(f"FAILED with {len(ERRORS)} error(s).", file=sys.stderr)
         return 1
-    print("lint_tree.py: ALL CHECKS PASSED (Stage 1-2 mainline/common compliant)")
+    print("lint_tree.py: ALL CHECKS PASSED (Stage 7 mainline/common compliant)")
     return 0
 
 

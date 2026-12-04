@@ -18,7 +18,13 @@ built on top of `device/mainline/common` (`lineage-24.0`).
 - Follow `device/mainline/common/docs/BRINGUP_OVERVIEW.md` **one stage at a time**.
   Do not add Stage 5–8 HAL overrides, permissions, or firmware before Stage 2–4
   exit criteria are verified on hardware.
-- Keep `TARGET_INITIAL_BRINGUP := true` until Stage 7 (SELinux enforcing) is complete.
+- `TARGET_INITIAL_BRINGUP` was removed 2026-12-04 (Stage 7 start):
+  the tree now selects Mesa + `drm_hwcomposer` explicitly in `device.mk`
+  and mainline/common's mature defaults (SELinux enforcing, audit on,
+  suspend on). Do not re-add the bringup flag to dodge a denial or a
+  graphics failure — fix the sepolicy / HAL instead. Whether Loki forces
+  SELinux permissive anyway is unverified in-tree; check `getenforce`
+  on-device after flashing.
 - **Bootloader safety:** Loki v5 is already flashed on `lk_a`. Never re-flash `lk_a`
   or assume `lk_a` needs modification. Slot `_a` boots Android boot header v4
   (`boot_a` + `vendor_boot_a`, 64 MiB each, `kaddr=0x40000000`, `raddr=0x66f00000`,

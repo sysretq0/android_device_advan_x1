@@ -5,11 +5,21 @@
 
 DEVICE_PATH := device/advan/x1_mainline
 
-# Stage 1-6 bringup mode (see device/mainline/common/docs/BRINGUP_OVERVIEW.md).
-# Do not override HALs manually here while TARGET_INITIAL_BRINGUP is true;
-# mainline/common picks generic bringup defaults (swiftshader, drmfb-composer,
-# cuttlefish health, early_adbd, root console, suspend off).
-TARGET_INITIAL_BRINGUP := true
+# Stage 7 (2026-12-04): TARGET_INITIAL_BRINGUP removed. mainline/common
+# now picks its mature defaults (SELinux enforcing, audit on, suspend on,
+# default-aidl health, no root console / early adbd / fbkeyboard).
+# The graphics stack is set explicitly here, so a local build matches CI,
+# which previously supplied these same values as environment overrides:
+#   mesa EGL, no Vulkan, minigbm-upstream allocator, drm_hwcomposer.
+# This also unlocks the panel's 90/120 Hz modes: the bringup defaults
+# (SwiftShader + drmfb-composer) only ever drove the preferred 60 Hz mode.
+# Note: whether Loki forces SELinux permissive anyway is unverified in-tree;
+# check `getenforce` on-device after flashing, do not assume it.
+TARGET_GRAPHICS := mesa
+TARGET_GRAPHICS_EGL := mesa
+TARGET_GRAPHICS_VULKAN := none
+TARGET_GRAPHICS_ALLOCATOR_HAL := minigbm-upstream
+TARGET_GRAPHICS_COMPOSER_HAL := drm_hwcomposer
 
 # Safe dual-boot storage default during bringup:
 #   true  (default): isolated twinmeta + twindata on slot _a (stock slot _b untouched)

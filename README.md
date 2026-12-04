@@ -6,8 +6,9 @@ paired with `sysretq0/advan-x1-android-mainline`.
 
 ## Status
 
-Active bringup stage: **Stage 6a (SPI0 + Chipone ICNL9922C Touch + MT6779 Keypad + Vibrator) & AOSP/LineageOS 24 Recovery**.
-`TARGET_INITIAL_BRINGUP := true` is enabled.
+Active bringup stage: **Stage 6a (SPI0 + Chipone ICNL9922C Touch + MT6779 Keypad + Vibrator) & AOSP/LineageOS 24 Recovery, with Stage 7 started** —
+`TARGET_INITIAL_BRINGUP` was removed 2026-12-04 and the graphics stack is now
+Mesa + `drm_hwcomposer` set explicitly in `device.mk`.
 
 | Feature | Works | Notes |
 |---------|-------|-------|
@@ -19,7 +20,7 @@ Active bringup stage: **Stage 6a (SPI0 + Chipone ICNL9922C Touch + MT6779 Keypad
 | GPU (`panfrost` Mali-G57 MC2) | yes (hw) | Stage 5b passed on live slot `_a` (`13000000.gpu` id `0x9093`, `mfgcfg`, DRM minor 0) |
 | Touch / Keys / Haptics / Recovery | wip | Stage 6a + AOSP/LineageOS 24 recovery (`bootimage` + `vendorbootimage`) |
 | Audio / Sensors / Wi-Fi / BT | no | Planned Stage 6b–6f (one by one) |
-| SELinux enforcing | no | Planned Stage 7 |
+| SELinux enforcing | wip | Stage 7 in progress: bringup flag removed 2026-12-04, Mesa + `drm_hwcomposer` selected in-tree; enforcing to be verified on-device (`getenforce` — the claim that Loki forces permissive is unverified in-tree) |
 
 ## Before flashing the Android build
 
