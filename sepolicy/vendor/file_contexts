@@ -20,6 +20,3 @@
 /vendor/bin/hw/android\.hardware\.gatekeeper-service\.optee	u:object_r:hal_gatekeeper_default_exec:s0
 /vendor/bin/hw/android\.hardware\.security\.keymint-service\.optee	u:object_r:hal_keymint_default_exec:s0
 /vendor/bin/tee-supplicant	u:object_r:tee_exec:s0
-
-# Stage 6c mainline audio persisted settings
-/data/vendor/mainline_audio(/.*)?	u:object_r:vendor_data_file:s0
