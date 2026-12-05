@@ -6,9 +6,18 @@ paired with `sysretq0/advan-x1-android-mainline`.
 
 ## Status
 
-Active bringup stage: **Stage 6a (SPI0 + Chipone ICNL9922C Touch + MT6779 Keypad + Vibrator) & AOSP/LineageOS 24 Recovery, with Stage 7 started** —
+Active bringup stage: **Stage 6d (SCP RV55 IIO sensorhub + AW3641E flash LED,
+mainline audio UCM2) & AOSP/LineageOS 24 Recovery, with Stage 7 started** —
 `TARGET_INITIAL_BRINGUP` was removed 2026-12-04 and the graphics stack is now
 Mesa + `drm_hwcomposer` set explicitly in `device.mk`.
+
+> **Stage 6d scope (2026-12-04):** commit `9ce9b48` wired Stages 6c–6f
+> (mainline ALSA UCM2 audio, CONNSYS Wi-Fi/BT, CCCI modem daemons/HALs).
+> Six minutes later, commit `5de1845` synced the tree strictly to Stage 6d
+> (IIO sensors + mainline audio UCM2), removing the Wi-Fi/BT and modem
+> wiring, per the one-stage-at-a-time rule. Stages 6e/6f are therefore
+> **pending, not done** — to be re-wired stage by stage. The kernel side
+> did the same revert the same day (`91e0202` → `48fff93`, 12 min apart).
 
 | Feature | Works | Notes |
 |---------|-------|-------|
@@ -18,17 +27,21 @@ Mesa + `drm_hwcomposer` set explicitly in `device.mk`.
 | Shell + early adbd (MUSB) | yes (hw) | Stage 4 hardware passed on live slot `_a` (`imp_iic_wrap`, `i2c5`, `rt1711h 0-004e`, `u2phy0`, `musb-hdrc` dual-role + ConfigFS FFS) |
 | Display (`mediatek-drm`) | yes (hw) | Stage 5a passed on live slot `_a` (all 10 DDP components, `icnl9922c`, `disp_pwm0`, `tps65132`, `fb0`) |
 | GPU (`panfrost` Mali-G57 MC2) | yes (hw) | Stage 5b passed on live slot `_a` (`13000000.gpu` id `0x9093`, `mfgcfg`, DRM minor 0) |
-| Touch / Keys / Haptics / Recovery | wip | Stage 6a + AOSP/LineageOS 24 recovery (`bootimage` + `vendorbootimage`) |
-| Audio / Sensors / Wi-Fi / BT | no | Planned Stage 6b–6f (one by one) |
+| Touch / Keys / Haptics / Recovery | yes (hw) | Stage 6a passed (hw) — SPI0 + Chipone ICNL9922C touch + MT6779 keypad + vibrator; AOSP/LineageOS 24 recovery (`bootimage` + `vendorbootimage`) |
+| Power & thermal | yes (hw) | Stage 6b passed (hw); boot control + thermal HALs enabled from mainline/common (`6cb2c27`, 2026-12-04) |
+| Audio | wip | Stage 6c kernel passed — MT6789 AFE + MT6366 + FS1599 + ACCDET; device wires mainline ALSA UCM2 (`mt6789-mt6366`, no BT audio provider yet) + `mainline_audio` internal_effects; HAL wiring in progress |
+| Sensors / Flash LED | wip | Stage 6d active (ported) — SCP RV55 IIO sensorhub + AW3641E; `device.mk` declares 5 sensor permission XMLs (accelerometer, compass, gyroscope, light, proximity) + mainline sensors HAL (`5de1845`, 2026-12-04); exit criterion (`sensors-hal_mainline` reports 5 IIO sensors) not yet claimed verified |
+| Wi-Fi / BT | no | Stage 6e pending — wired in `9ce9b48`, removed in `5de1845` to keep Stage 6d scope; to be re-wired in Stage 6e |
+| Modem / Media / NFC | no | Stage 6f pending — wired in `9ce9b48`, removed in `5de1845` to keep Stage 6d scope; to be re-wired in Stage 6f |
 | SELinux enforcing | wip | Stage 7 in progress: bringup flag removed 2026-12-04, Mesa + `drm_hwcomposer` selected in-tree; enforcing to be verified on-device (`getenforce` — the claim that Loki forces permissive is unverified in-tree) |
 
 ## Before flashing the Android build
 
-1. **Loki v3** (`advan_x1_v5` baseline: `mainline_android` DTB shim + EL3 SMC/FWMP/SPMT + EL2 Stage-2 MMIO & persistent `LKCN` @ `0xD03E0000` + `FORCE PMSG LOG` in `RKP_NS`) is flashed on `lk_a` with stock `dtbo_a` intact — **leave `lk_b` and `dtbo_b` untouched as fallback**.
+1. **Loki** (`advan_x1_v5` baseline: `mainline_android` DTB shim + EL3 SMC/FWMP/SPMT + EL2 Stage-2 MMIO & persistent `LKCN` @ `0xD03E0000` + `FORCE PMSG LOG` in `RKP_NS`) is flashed on `lk_a` with stock `dtbo_a` intact.
 2. Back up `boot_a` and `vendor_boot_a` before flashing slot `_a`.
 3. Keep `TARGET_ADVAN_X1_TWIN_STORAGE=true` (default during bringup) so slot `_a`
    mounts `twinmeta` + `twindata` and leaves stock Android on slot `_b` untouched.
-4. Keep Loki v3 telemetry armed via `/usr/local/bin/loki` (`sudo /usr/local/bin/loki status`,
+4. Keep Loki telemetry armed via `/usr/local/bin/loki` (`sudo /usr/local/bin/loki status`,
    `loki config hyp --mode persistent --console`, `loki config pmsg --mode persistent`) and harvest
    full post-boot logs across warm reboots via `sudo /usr/local/bin/loki collect --out <dir>`
    (or `loki console` / `loki pmsg` / `loki smc dump` / `loki mmio`).
@@ -51,6 +64,9 @@ No shared out-of-tree Android kernel patches are required (ACK baseline; see
 
 Device-specific patch queue and per-stage roadmap:
 `sysretq0/advan-x1-android-mainline/docs/BRINGUP_ROADMAP.md`.
+The patch queue is now 93 patches at Stage 6d (SCP RV55 sensorhub +
+AW3641E flash LED); Stages 6e/6f were ported and then reverted on
+2026-12-04 (see the Stage 6d scope note above).
 
 ## Build
 

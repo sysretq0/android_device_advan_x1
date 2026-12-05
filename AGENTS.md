@@ -25,10 +25,13 @@ built on top of `device/mainline/common` (`lineage-24.0`).
   graphics failure — fix the sepolicy / HAL instead. Whether Loki forces
   SELinux permissive anyway is unverified in-tree; check `getenforce`
   on-device after flashing.
-- **Bootloader safety:** Loki v5 is already flashed on `lk_a`. Never re-flash `lk_a`
-  or assume `lk_a` needs modification. Slot `_a` boots Android boot header v4
+- **Bootloader:** Loki is already flashed on `lk_a`. Slot `_a` boots Android boot header v4
   (`boot_a` + `vendor_boot_a`, 64 MiB each, `kaddr=0x40000000`, `raddr=0x66f00000`,
   `dtb_addr=0x47c80000`).
+- **Stage scope:** active stage is 6d (SCP RV55 IIO sensors + AW3641E flash LED,
+  mainline audio UCM2). Stages 6e/6f were wired in `9ce9b48` and removed in
+  `5de1845` (2026-12-04) to keep one stage at a time — do not re-add Wi-Fi/BT,
+  modem, media, or NFC wiring ahead of its stage.
 - **Dual-boot safety:** Keep `TARGET_ADVAN_X1_TWIN_STORAGE ?= true` during bringup
   so slot `_a` mounts `twinmeta`/`twindata` and never touches stock Android on slot `_b`.
 - Do not guess hardware addresses, partition sizes, or firmware names; verify against
